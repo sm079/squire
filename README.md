@@ -156,3 +156,10 @@ npm run typecheck
 | `mcp/` | The MCP server ([official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)) |
 | `web/` | The board: Vite and TypeScript, no framework |
 | `docs/` | The README screenshot |
+
+## License
+
+Squire is free software under the [GNU Affero General Public License v3.0](LICENSE) or
+later. You can use, change and share it, but anything you build on it must be released
+under the same licence, with its source, including when you run a modified version as a
+service for others.

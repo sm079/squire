@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "A personal task board that an AI agent keeps up to date.",
+  "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=22.13"
   },
