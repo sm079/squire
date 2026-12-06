@@ -82,3 +82,6 @@ export interface BoardData {
   tags: Tag[];
   cards: Card[];
 }
+
+/** Tag colours, chosen to read on both themes. */
+export const TAG_COLORS = ["#7aa2ff", "#ffb547", "#4fd1b8", "#c3a6ff", "#ff7eb6", "#8bd450", "#5ec8f2", "#f2a65e", "#e57373", "#b0bec5"];

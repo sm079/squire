@@ -70,6 +70,8 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX events_card ON events(card_id, at);
   `,
+  // deleted cards are hidden, not removed, so a delete can be undone and history survives
+  `ALTER TABLE cards ADD COLUMN deleted_at TEXT;`,
 ];
 
 export type DB = DatabaseSync;

@@ -43,7 +43,7 @@ describe("MCP server", () => {
   it("offers the tools from the spec", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["add_note", "add_step", "clear_waiting_on", "complete_card", "create_card", "create_tag", "get_card", "list_cards", "list_tags", "move_card", "pin_card", "reopen_card", "set_dependencies", "set_step", "set_waiting_on", "update_card"].sort(),
+      ["add_note", "add_step", "clear_waiting_on", "complete_card", "create_card", "create_tag", "update_tag", "get_card", "list_cards", "list_tags", "move_card", "pin_card", "reopen_card", "set_dependencies", "set_step", "set_waiting_on", "update_card"].sort(),
     );
   });
 

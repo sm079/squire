@@ -109,3 +109,24 @@ describe("tags", () => {
     expect(c.body.rank).toBe(-5);
   });
 });
+
+describe("deleting and tag edits", () => {
+  it("hides a deleted card, unblocks its dependents, and restores it", async () => {
+    const { call } = setup();
+    expect((await call("GET", "/cards/metareview")).body.shownIn).toBe("waiting");
+    expect((await call("DELETE", "/cards/meta")).body).toEqual({ deleted: "meta" });
+    expect((await call("GET", "/cards/meta")).status).toBe(404);
+    expect((await call("GET", "/cards/metareview")).body.shownIn).toBe("todo");
+    const r = await call("POST", "/cards/meta/restore");
+    expect(r.body).toMatchObject({ id: "meta", column: "doing" });
+    const kinds = (await call("GET", "/cards/meta")).body.history.map((e: { kind: string }) => e.kind);
+    expect(kinds.slice(-2)).toEqual(["deleted", "restored"]);
+  });
+
+  it("renames and recolours tags", async () => {
+    const { call } = setup();
+    expect((await call("PATCH", "/tags/home", { name: "Flat", color: "#ff7eb6" })).body).toEqual({ id: "home", name: "Flat", color: "#ff7eb6" });
+    expect((await call("PATCH", "/tags/home", { name: "travel" })).status).toBe(409);
+    expect((await call("PATCH", "/tags/home", { color: "pink" })).status).toBe(400);
+  });
+});

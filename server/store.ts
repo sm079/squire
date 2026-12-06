@@ -1,7 +1,7 @@
 /** Reads and writes cards. All validation for writes lives here so REST and MCP share it. */
 import { randomBytes } from "node:crypto";
 import { RANK_EPSILON, byRank, dayKey, isValidDay, rankBetween } from "../shared/board.js";
-import { COLUMNS, type Actor, type BoardData, type Card, type Column, type HistoryEvent, type Source, type Tag } from "../shared/types.js";
+import { COLUMNS, TAG_COLORS, type Actor, type BoardData, type Card, type Column, type HistoryEvent, type Source, type Tag } from "../shared/types.js";
 import { type DB, tx } from "./db.js";
 
 type Row = Record<string, unknown>;
@@ -49,9 +49,6 @@ export interface MoveInput {
 }
 
 /** An error with an HTTP status, raised for bad input. */
-/** Tag colours, chosen to read on both themes. */
-export const TAG_COLORS = ["#7aa2ff", "#ffb547", "#4fd1b8", "#c3a6ff", "#ff7eb6", "#8bd450", "#5ec8f2", "#f2a65e", "#e57373", "#b0bec5"];
-
 export class HttpError extends Error {
   constructor(
     readonly status: 400 | 404 | 409,
@@ -120,7 +117,7 @@ export class Store {
   }
 
   cards(): Card[] {
-    const rows = this.db.prepare("SELECT * FROM cards").all() as Row[];
+    const rows = this.db.prepare("SELECT * FROM cards WHERE deleted_at IS NULL").all() as Row[];
     const tags = this.group(this.db.prepare("SELECT card_id, tag_id FROM card_tags ORDER BY pos").all() as Row[]);
     const steps = this.group(this.db.prepare("SELECT * FROM steps ORDER BY pos, id").all() as Row[]);
     const deps = this.group(this.db.prepare("SELECT * FROM dependencies ORDER BY grp").all() as Row[]);
@@ -219,6 +216,18 @@ export class Store {
       color = TAG_COLORS.find((c) => !used.has(c)) ?? TAG_COLORS[existing.length % TAG_COLORS.length];
     }
     this.addTag({ id, name, color });
+    return { id, name, color };
+  }
+
+  /** Rename or recolour a tag. */
+  updateTag(id: string, input: { name?: unknown; color?: unknown }): Tag {
+    const t = this.tags().find((x) => x.id === id);
+    if (!t) throw new HttpError(404, `No tag with id "${id}".`);
+    const name = input.name === undefined ? t.name : text(input.name, "name", 40);
+    if (this.tags().some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, `There is already a tag called "${name}".`);
+    if (input.color !== undefined && (typeof input.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(input.color))) throw new HttpError(400, "color must look like #7aa2ff.");
+    const color = (input.color as string | undefined) ?? t.color;
+    this.db.prepare("UPDATE tags SET name = ?, color = ? WHERE id = ?").run(name, color, id);
     return { id, name, color };
   }
 
@@ -491,6 +500,28 @@ export class Store {
       }
       this.touch(id);
     });
+    return this.card(id)!;
+  }
+
+  /** Hide a card. It stays in the database (with its history) and can be restored. */
+  deleteCard(id: string, source: Source): Card {
+    const c = this.must(id);
+    tx(this.db, () => {
+      this.db.prepare("UPDATE cards SET deleted_at = ? WHERE id = ?").run(this.now(), id);
+      this.log(id, source.actor, "deleted", null, source);
+    });
+    return c;
+  }
+
+  restoreCard(id: string, source: Source): Card {
+    const row = this.db.prepare("SELECT deleted_at FROM cards WHERE id = ?").get(id) as { deleted_at: string | null } | undefined;
+    if (!row) throw new HttpError(404, `No card with id "${id}".`);
+    if (row.deleted_at) {
+      tx(this.db, () => {
+        this.db.prepare("UPDATE cards SET deleted_at = NULL, updated_at = ? WHERE id = ?").run(this.now(), id);
+        this.log(id, source.actor, "restored", null, source);
+      });
+    }
     return this.card(id)!;
   }
 

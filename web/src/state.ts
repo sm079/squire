@@ -19,6 +19,11 @@ export interface Draft {
   waitDate: string;
   /** Waiting-on entries marked resolved, applied on save. */
   resolve: number[];
+  /** Steps as edited: existing ones keep their id; new ones have none. */
+  steps: { id: number | null; title: string; remove: boolean }[];
+  newStep: string;
+  /** When set, the card search adds an alternative to this dependency group. */
+  orGroup: number | null;
 }
 
 export const S = {
@@ -40,6 +45,8 @@ export const S = {
   composing: false,
   /** The new-tag input in the tag bar is open. */
   addingTag: false,
+  /** The tag being renamed or recoloured. */
+  tagDraft: null as { id: string; name: string; color: string } | null,
 };
 
 const SEL_KEY = "tracker.tags";

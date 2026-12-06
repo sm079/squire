@@ -128,6 +128,20 @@ function build() {
   );
 
   server.registerTool(
+    "update_tag",
+    {
+      title: "Rename or recolour a tag",
+      description: "Change a tag's name or colour (#rrggbb). Only when the user asks.",
+      inputSchema: z.object({ id: z.string().describe("Tag id."), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
+    },
+    ({ id, ...patch }) =>
+      run(async () => {
+        const t = await call<Tag>("PATCH", `/tags/${encodeURIComponent(id)}`, patch);
+        return `Tag [${t.id}] is now ${t.name} (${t.color})`;
+      }),
+  );
+
+  server.registerTool(
     "list_cards",
     {
       title: "List cards",

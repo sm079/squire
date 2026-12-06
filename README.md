@@ -3,9 +3,8 @@
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
 
-Status: milestone 4 of the [spec](docs/spec.md#9-milestones). Cards and tags can be created
-and edited on the board, agents can use it through MCP, and open boards update live. Next:
-the phone (installable app, network access).
+Status: milestones 1–4 of the [spec](docs/spec.md#9-milestones) are built: the board,
+interactions, editing (including deleting with undo), MCP for agents, and live updates.
 
 ## Run it
 
@@ -37,7 +36,7 @@ this folder, for example in Claude Code:
 claude mcp add tracker -- node /path/to/tracker/mcp/run.mjs
 ```
 
-Tools: `list_tags`, `create_tag`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
+Tools: `list_tags`, `create_tag`, `update_tag`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
 `complete_card`, `reopen_card`, `add_step`, `set_step`, `set_dependencies`,
 `set_waiting_on`, `clear_waiting_on`, `pin_card`, `add_note`. Their descriptions tell the
 agent how to keep the board tidy (look before creating, short titles, detail in notes,
@@ -53,7 +52,7 @@ the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0
 |---|---|
 | `GET /api/board` | Tags and all cards, as the UI uses them |
 | `GET /api/events` | Server-sent events: one `change` event per write (`{ kind, card, actor }`) |
-| `GET /api/tags`, `POST /api/tags` | Tags; create with `{ name, color? }` |
+| `GET /api/tags`, `POST /api/tags`, `PATCH /api/tags/:id` | Tags; create or change with `{ name, color? }` |
 | `GET /api/cards` | Open cards. Filters: `tag`, `column` (doing, todo, waiting, backlog, done), `late=1`, `q`, `done=1` |
 | `GET /api/cards/:id` | One card with its history |
 | `POST /api/cards` | Create: `title`, plus optional `notes`, `date`, `column`, `tags`, `label`, `owner`, `steps`, `dependsOn`, `waitingOn` |
@@ -64,6 +63,7 @@ the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0
 | `PUT /api/cards/:id/dependencies` | `dependsOn`: groups of alternatives, e.g. `[["a"],["b","c"]]` = a and (b or c) |
 | `POST /api/cards/:id/waiting-on`, `.../waiting-on/resolve` | Add `{ text, checkBack? }`; resolve one (`id`) or all |
 | `POST /api/cards/:id/notes` | Append `note` to the notes |
+| `DELETE /api/cards/:id`, `POST /api/cards/:id/restore` | Hide a card (kept with its history), or bring it back |
 
 Writes record who made them: send `X-Actor: agent` from an agent (default `user`), and
 optionally a `source` object in the body (`project`, `label`, `link`). Errors come back as

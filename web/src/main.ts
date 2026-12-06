@@ -10,6 +10,10 @@ import { dragging, endDrag, justDragged } from "./drag.js";
 import { S, card, setSel, vis, type OwnerFilter } from "./state.js";
 import { $, board, cardEl, fade, firstCol, fit, goCol, render, showCol, toast, updateDock } from "./ui.js";
 import {
+  cancelTagEdit,
+  saveTagEdit,
+  setTagColor,
+  startTagEdit,
   closeComposer,
   closeTagInput,
   createFromComposer,
@@ -48,6 +52,15 @@ document.addEventListener("click", (e) => {
         break;
       case "add-tag":
         openTagInput();
+        break;
+      case "tag-edit":
+        startTagEdit(a.dataset.tag!);
+        break;
+      case "tag-color":
+        setTagColor(a.dataset.color!);
+        break;
+      case "tag-save":
+        saveTagEdit();
         break;
       case "done":
         complete(id, a);
@@ -125,6 +138,11 @@ document.addEventListener("keydown", (e) => {
     const v = (target as HTMLInputElement).value.trim();
     if (e.key === "Enter" && v) createFromComposer(v);
     if (e.key === "Escape") closeComposer();
+    return;
+  }
+  if (target.matches?.("[data-tagname]")) {
+    if (e.key === "Enter") saveTagEdit();
+    if (e.key === "Escape") cancelTagEdit();
     return;
   }
   if (target.matches?.("[data-newtag]")) {
