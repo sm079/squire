@@ -159,3 +159,10 @@ npm run typecheck
 
 The spec is the source of truth for behaviour, including the decisions behind it and what
 is deliberately left out (calendar view, sync, notifications, phone access).
+
+## License
+
+Squire is free software under the [GNU Affero General Public License v3.0](LICENSE) or
+later. You can use, change and share it, but anything you build on it must be released
+under the same licence, with its source, including when you run a modified version as a
+service for others.
