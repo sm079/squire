@@ -37,10 +37,12 @@ claude mcp add tracker -- node /path/to/tracker/mcp/run.mjs
 ```
 
 Tools: `list_tags`, `create_tag`, `update_tag`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
-`complete_card`, `reopen_card`, `add_step`, `set_step`, `set_dependencies`,
+`complete_card`, `reopen_card`, `delete_card`, `restore_card`, `add_step`, `set_step`,
+`remove_step`, `set_dependencies`,
 `set_waiting_on`, `clear_waiting_on`, `pin_card`, `add_note`. Their descriptions tell the
 agent how to keep the board tidy (look before creating, short titles, detail in notes,
-record what a card waits on, never delete).
+record what a card waits on, prefer completing over deleting). The agent can do everything
+the board's UI can.
 
 Changes are attributed to the agent, with the folder the client started the server in as
 the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0.1:4310`),

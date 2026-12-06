@@ -43,7 +43,7 @@ describe("MCP server", () => {
   it("offers the tools from the spec", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["add_note", "add_step", "clear_waiting_on", "complete_card", "create_card", "create_tag", "update_tag", "get_card", "list_cards", "list_tags", "move_card", "pin_card", "reopen_card", "set_dependencies", "set_step", "set_waiting_on", "update_card"].sort(),
+      ["add_note", "add_step", "clear_waiting_on", "complete_card", "create_card", "create_tag", "update_tag", "delete_card", "restore_card", "remove_step", "get_card", "list_cards", "list_tags", "move_card", "pin_card", "reopen_card", "set_dependencies", "set_step", "set_waiting_on", "update_card"].sort(),
     );
   });
 
@@ -60,6 +60,13 @@ describe("MCP server", () => {
     expect(card).toMatchObject({ column: "done", source: { actor: "agent", project: "errands", label: "errands chat" } });
     expect(card.notes).toContain("Renewed at the desk.");
     expect(store.history(newId).every((e) => e.actor === "agent")).toBe(true);
+  });
+
+  it("deletes and restores cards", async () => {
+    expect((await tool("delete_card", { id: "lamp" })).text).toBe("Deleted: [lamp] Fix the desk lamp. restore_card can bring it back.");
+    expect(store.card("lamp")).toBeNull();
+    expect((await tool("restore_card", { id: "lamp" })).text).toContain("[lamp] Fix the desk lamp");
+    expect(store.history("lamp").slice(-2).map((e) => `${e.kind}:${e.actor}`)).toEqual(["deleted:agent", "restored:agent"]);
   });
 
   it("reports problems as readable tool errors", async () => {

@@ -148,7 +148,7 @@ export function createApp(store: Store) {
   app.post("/cards/:id/waiting-on", write((id, b, src) => store.addWaitingOn(id, b, src)));
   /** Resolve one entry (by id) or, with no id, all of them. */
   app.post("/cards/:id/waiting-on/resolve", write((id, b, src) => store.resolveWaitingOn(id, typeof b.id === "number" ? b.id : undefined, src)));
-  /** Hide a card (it can be restored). Agents are asked not to use this. */
+  /** Hide a card (it can be restored). */
   app.delete("/cards/:id", async (c) => {
     const body = await bodyOf(c);
     const src = sourceOf(c, body);
