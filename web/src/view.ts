@@ -202,7 +202,7 @@ export function boardHTML() {
     const all = S.cards.filter((c) => R.shownIn(c) === s.id && inScope(c)),
       cs = all.filter(vis);
     return `<section class="lane" data-lane="${s.id}" aria-label="${s.name}"><header class="lh"><h2 style="--c:${s.c}"${s.auto ? ' title="Cards arrive and leave by themselves"' : ""}>${s.auto ? LOCK : ""}${s.name}</h2><b>${pad2(cs.length)}</b><span>${s.hint}</span></header>
-    <div class="ll" data-lane="${s.id}">${s.id === "todo" && S.composing ? composerHTML() : ""}${cs.length ? cs.map(cardHTML).join("") : S.composing && s.id === "todo" ? "" : `<p class="empty">${all.length ? "Hidden by the filter." : s.empty}</p>`}</div></section>`;
+    <div class="ll" data-lane="${s.id}">${s.id === "todo" && S.composing ? composerHTML() : ""}${cs.length ? cs.map(cardHTML).join("") : S.composing && s.id === "todo" ? "" : `<p class="empty">${all.length ? "Hidden by the filter." : s.id === "todo" && !S.cards.length ? "No cards yet. Press N to add one, or ask an agent to." : s.empty}</p>`}</div></section>`;
   }).join("");
   const ds = S.cards.filter((c) => isDone(c) && vis(c)).sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")),
     td = ds.filter((c) => doneDay(c) === S.today),

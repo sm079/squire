@@ -17,8 +17,9 @@ npm install
 npm run dev        # API on :4310, UI with hot reload on http://localhost:5173
 ```
 
-On first start the database (`data/tracker.db`) is created and filled with generic sample
-data. `npm run seed -- --reset` replaces whatever is there with the sample data again.
+The database (`data/tracker.db`) is created on first start, empty. To look around first,
+`npm run seed` fills an empty board with generic sample data; `npm run clear` empties it
+again (cards, tags and history).
 
 For a single server without hot reload: `npm run build && npm start`, then open
 http://localhost:4310.
