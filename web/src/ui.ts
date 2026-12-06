@@ -167,7 +167,9 @@ export function burst(src: Element | { x: number; y: number } | null | undefined
     x = r.left + r.width / 2;
     y = r.top + r.height / 2;
   } else ({ x, y } = src);
-  const cols = ["#5bd6a0", "#ffe14d", "#ecebe7", "#7aa2ff", "#5bd6a0"];
+  const css = getComputedStyle(document.documentElement),
+    v = (name: string) => css.getPropertyValue(name).trim();
+  const cols = [v("--green"), v("--yelbg"), v("--ink"), v("--blue"), v("--green")];
   for (let i = 0; i < n; i++) {
     const p = document.createElement("i");
     p.className = "spark";
