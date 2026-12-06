@@ -23,7 +23,7 @@ export async function reload(andRender = true) {
 }
 
 /** Save in order. Merge the result only if no later change to the same card is waiting. */
-function send(id: string, call: () => Promise<Saved>) {
+export function send(id: string, call: () => Promise<Saved>) {
   inflight.set(id, (inflight.get(id) ?? 0) + 1);
   queue = queue
     .then(call)

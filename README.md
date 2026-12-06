@@ -3,8 +3,9 @@
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
 
-Status: milestone 3 of the [spec](docs/spec.md#9-milestones). The board is interactive, agents
-can use it through MCP, and open boards update live. Next: editing cards in the UI.
+Status: milestone 4 of the [spec](docs/spec.md#9-milestones). Cards and tags can be created
+and edited on the board, agents can use it through MCP, and open boards update live. Next:
+the phone (installable app, network access).
 
 ## Run it
 

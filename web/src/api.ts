@@ -1,5 +1,5 @@
 /** Thin client for the REST API. Every write is sent as the user. */
-import type { BoardData, Card, Column } from "../../shared/types.js";
+import type { BoardData, Card, Column, Tag } from "../../shared/types.js";
 
 /** Identifies this tab, so it can ignore its own changes when they come back on the event stream. */
 export const CLIENT = crypto.randomUUID();
@@ -25,6 +25,11 @@ export const api = {
     req<{ card: Card; renumbered: boolean }>("POST", `/cards/${enc(id)}/move`, m),
   patch: (id: string, p: Partial<Pick<Card, "title" | "notes" | "date" | "pinned" | "tags" | "label">>) =>
     req<Card>("PATCH", `/cards/${enc(id)}`, p),
+  create: (c: { title: string; tags?: string[]; rank?: number; column?: Column }) => req<Card>("POST", "/cards", c),
+  createTag: (name: string) => req<Tag>("POST", "/tags", { name }),
+  setDeps: (id: string, dependsOn: string[][]) => req<Card>("PUT", `/cards/${enc(id)}/dependencies`, { dependsOn }),
+  addWaiting: (id: string, text: string, checkBack: string | null) => req<Card>("POST", `/cards/${enc(id)}/waiting-on`, { text, checkBack }),
+  resolveWaiting: (id: string, entry: number) => req<Card>("POST", `/cards/${enc(id)}/waiting-on/resolve`, { id: entry }),
   addStep: (id: string, title: string) => req<Card>("POST", `/cards/${enc(id)}/steps`, { title }),
   setStep: (id: string, step: number, done: boolean) => req<Card>("PATCH", `/cards/${enc(id)}/steps/${step}`, { done }),
 };
