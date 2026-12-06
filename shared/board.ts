@@ -90,3 +90,17 @@ export class BoardRules {
 
 /** Cards in priority order (rank, then creation as a tiebreak). */
 export const byRank = (a: Card, b: Card) => a.rank - b.rank || a.createdAt.localeCompare(b.createdAt);
+
+/**
+ * A rank that sorts between two neighbours (either may be missing). Ranks are global, so
+ * only the neighbours in the target column matter; other columns' cards can sit anywhere.
+ */
+export function rankBetween(prev: number | null, next: number | null, fallback: number): number {
+  if (prev != null && next != null) return (prev + next) / 2;
+  if (prev != null) return prev + 1;
+  if (next != null) return next - 1;
+  return fallback;
+}
+
+/** Gaps this small risk losing order to float precision; the server renumbers when it sees one. */
+export const RANK_EPSILON = 1e-9;
