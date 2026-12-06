@@ -95,3 +95,17 @@ describe("writes", () => {
     expect((await call("POST", "/cards", { notes: "no title" })).status).toBe(400);
   });
 });
+
+describe("tags", () => {
+  it("creates tags with a derived id and a free colour", async () => {
+    const { call } = setup();
+    const t = await call("POST", "/tags", { name: "Side Project!" });
+    expect(t.status).toBe(201);
+    expect(t.body).toMatchObject({ id: "side-project", name: "Side Project!" });
+    expect(["#7aa2ff", "#ffb547", "#4fd1b8", "#c3a6ff"]).not.toContain(t.body.color);
+    expect((await call("POST", "/tags", { name: "side project!" })).status).toBe(409);
+    expect((await call("POST", "/tags", { name: "" })).status).toBe(400);
+    const c = await call("POST", "/cards", { title: "Sketch the idea", tags: ["side-project"], rank: -5 });
+    expect(c.body.rank).toBe(-5);
+  });
+});

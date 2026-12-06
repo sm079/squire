@@ -80,6 +80,13 @@ export function createApp(store: Store) {
 
   app.get("/tags", (c) => c.json(store.tags()));
 
+  /** Create a tag: { name, color? }. */
+  app.post("/tags", async (c) => {
+    const tag = store.createTag(await bodyOf(c));
+    bus.emit("change", { kind: "reload", actor: c.req.header("x-actor") === "agent" ? "agent" : "user", client: c.req.header("x-client") } satisfies ChangeEvent);
+    return c.json(tag, 201);
+  });
+
   /**
    * List cards. Filters: tag (id), column (where it shows: doing, todo, waiting, backlog,
    * done), late=1 (date has passed), q (text search), done=1 to include finished cards.

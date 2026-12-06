@@ -114,6 +114,20 @@ function build() {
   );
 
   server.registerTool(
+    "create_tag",
+    {
+      title: "Create a tag",
+      description: "Add a tag (a top-level area such as a project). Only when no existing tag fits: check list_tags first. The colour is picked automatically.",
+      inputSchema: z.object({ name: z.string().describe('Short name, e.g. "Website launch".') }),
+    },
+    ({ name }) =>
+      run(async () => {
+        const t = await call<Tag>("POST", "/tags", { name });
+        return `Created tag [${t.id}] ${t.name}`;
+      }),
+  );
+
+  server.registerTool(
     "list_cards",
     {
       title: "List cards",

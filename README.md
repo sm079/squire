@@ -36,7 +36,7 @@ this folder, for example in Claude Code:
 claude mcp add tracker -- node /path/to/tracker/mcp/run.mjs
 ```
 
-Tools: `list_tags`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
+Tools: `list_tags`, `create_tag`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
 `complete_card`, `reopen_card`, `add_step`, `set_step`, `set_dependencies`,
 `set_waiting_on`, `clear_waiting_on`, `pin_card`, `add_note`. Their descriptions tell the
 agent how to keep the board tidy (look before creating, short titles, detail in notes,
@@ -52,7 +52,7 @@ the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0
 |---|---|
 | `GET /api/board` | Tags and all cards, as the UI uses them |
 | `GET /api/events` | Server-sent events: one `change` event per write (`{ kind, card, actor }`) |
-| `GET /api/tags` | Tags |
+| `GET /api/tags`, `POST /api/tags` | Tags; create with `{ name, color? }` |
 | `GET /api/cards` | Open cards. Filters: `tag`, `column` (doing, todo, waiting, backlog, done), `late=1`, `q`, `done=1` |
 | `GET /api/cards/:id` | One card with its history |
 | `POST /api/cards` | Create: `title`, plus optional `notes`, `date`, `column`, `tags`, `label`, `owner`, `steps`, `dependsOn`, `waitingOn` |

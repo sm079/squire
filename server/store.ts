@@ -49,6 +49,9 @@ export interface MoveInput {
 }
 
 /** An error with an HTTP status, raised for bad input. */
+/** Tag colours, chosen to read on both themes. */
+export const TAG_COLORS = ["#7aa2ff", "#ffb547", "#4fd1b8", "#c3a6ff", "#ff7eb6", "#8bd450", "#5ec8f2", "#f2a65e", "#e57373", "#b0bec5"];
+
 export class HttpError extends Error {
   constructor(
     readonly status: 400 | 404 | 409,
@@ -198,6 +201,26 @@ export class Store {
   }
 
   /* ---------- writes ---------- */
+
+  /** Create a tag from a name; the id is derived from it, the colour picked from a palette. */
+  createTag(input: { name?: unknown; color?: unknown }): Tag {
+    const name = text(input.name, "name", 40);
+    const existing = this.tags();
+    if (existing.some((t) => t.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, `There is already a tag called "${name}".`);
+    const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "tag";
+    let id = base;
+    for (let n = 2; existing.some((t) => t.id === id); n++) id = `${base}-${n}`;
+    let color: string;
+    if (input.color !== undefined) {
+      if (typeof input.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(input.color)) throw new HttpError(400, "color must look like #7aa2ff.");
+      color = input.color;
+    } else {
+      const used = new Set(existing.map((t) => t.color.toLowerCase()));
+      color = TAG_COLORS.find((c) => !used.has(c)) ?? TAG_COLORS[existing.length % TAG_COLORS.length];
+    }
+    this.addTag({ id, name, color });
+    return { id, name, color };
+  }
 
   addTag(t: Tag & { pos?: number }) {
     const pos = t.pos ?? ((this.db.prepare("SELECT MAX(pos) m FROM tags").get() as { m: number | null }).m ?? 0) + 1;
@@ -529,6 +552,11 @@ export function validateNew(body: unknown, store: Store): NewCard {
       return { text: text(o.text, "waitingOn text", 200), checkBack: (o.checkBack as string) ?? null };
     });
     delete b.waitingOn;
+  }
+  if ("rank" in b) {
+    if (typeof b.rank !== "number" || !Number.isFinite(b.rank)) throw new HttpError(400, "rank must be a number.");
+    extra.rank = b.rank;
+    delete b.rank;
   }
   if (!("title" in b)) throw new HttpError(400, "title is required.");
   return { ...validatePatch(b, store), ...extra } as NewCard;
