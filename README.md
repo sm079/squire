@@ -155,7 +155,4 @@ npm run typecheck
 | `server/` | HTTP API ([Hono](https://hono.dev)), SQLite storage (`node:sqlite`), sample data |
 | `mcp/` | The MCP server ([official TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk)) |
 | `web/` | The board: Vite and TypeScript, no framework |
-| `docs/` | [Product spec](docs/spec.md) and the [interactive prototype](docs/prototype.html) the design came from |
-
-The spec is the source of truth for behaviour, including the decisions behind it and what
-is deliberately left out (calendar view, sync, notifications, phone access).
+| `docs/` | The README screenshot |
