@@ -1,5 +1,5 @@
 /** UI state: the board data from the server plus the view filters. */
-import { BoardRules, dayKey, dayNum } from "../../shared/board.js";
+import { BoardRules, byRank, dayKey, dayNum } from "../../shared/board.js";
 import type { BoardData, Card, Tag } from "../../shared/types.js";
 
 export type OwnerFilter = "all" | "user" | "agent";
@@ -33,6 +33,20 @@ export function load(data: BoardData) {
       /* ignore a bad saved value */
     }
   }
+}
+
+/** Call after changing cards locally: keeps priority order and the column rules current. */
+export function changed() {
+  S.cards.sort(byRank);
+  S.rules = new BoardRules(S.cards, S.today);
+}
+
+/** Take the server's copy of a card without re-rendering. */
+export function merge(c: Card) {
+  const mine = S.rules.byId.get(c.id);
+  if (mine) Object.assign(mine, c);
+  else S.cards.push(c);
+  changed();
 }
 
 export function setSel(next: Set<string>) {
