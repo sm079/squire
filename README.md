@@ -1,4 +1,4 @@
-# Tracker
+# Squire
 
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
@@ -17,7 +17,7 @@ npm install
 npm run dev        # API on :4310, UI with hot reload on http://localhost:5173
 ```
 
-The database (`data/tracker.db`) is created on first start, empty. To look around first,
+The database (`data/squire.db`) is created on first start, empty. To look around first,
 `npm run seed` fills an empty board with generic sample data; `npm run clear` empties it
 again (cards, tags and history).
 
@@ -31,12 +31,12 @@ http://localhost:4310.
 
 ## Connect an agent (MCP)
 
-The MCP server runs over stdio and talks to the tracker's API, so start the tracker first
+The MCP server runs over stdio and talks to Squire's API, so start Squire first
 (`npm start` or `npm run dev`). Register it with your MCP client using the absolute path of
 this folder, for example in Claude Code:
 
 ```sh
-claude mcp add tracker -- node /path/to/tracker/mcp/run.mjs
+claude mcp add squire -- node /path/to/squire/mcp/run.mjs
 ```
 
 Tools: `list_tags`, `create_tag`, `update_tag`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
@@ -48,8 +48,8 @@ record what a card waits on, prefer completing over deleting). The agent can do 
 the board's UI can.
 
 Changes are attributed to the agent, with the folder the client started the server in as
-the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0.1:4310`),
-`TRACKER_PROJECT` (overrides the source project).
+the source project. Optional environment: `SQUIRE_URL` (default `http://127.0.0.1:4310`),
+`SQUIRE_PROJECT` (overrides the source project).
 
 ## API
 

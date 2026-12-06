@@ -1,8 +1,8 @@
 /**
- * MCP server (stdio) for the tracker. Every tool calls the local REST API, so validation lives
+ * MCP server (stdio) for Squire. Every tool calls the local REST API, so validation lives
  * in one place. Writes are sent as the agent, with the project it was launched from as source.
  *
- * Environment: TRACKER_URL (default http://127.0.0.1:4310), TRACKER_PROJECT (default: the
+ * Environment: SQUIRE_URL (default http://127.0.0.1:4310), SQUIRE_PROJECT (default: the
  * name of the folder the client started this server in).
  */
 import { basename } from "node:path";
@@ -11,8 +11,8 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import type { Card, Tag } from "../shared/types.js";
 
-const BASE = (process.env.TRACKER_URL ?? "http://127.0.0.1:4310").replace(/\/$/, "");
-const PROJECT = process.env.TRACKER_PROJECT ?? basename(process.cwd());
+const BASE = (process.env.SQUIRE_URL ?? "http://127.0.0.1:4310").replace(/\/$/, "");
+const PROJECT = process.env.SQUIRE_PROJECT ?? basename(process.cwd());
 
 type Shown = Card & { shownIn: string; late: boolean; history?: { at: string; actor: string; kind: string }[] };
 
@@ -27,10 +27,10 @@ async function call<T>(method: string, path: string, body?: Record<string, unkno
       body: body === undefined ? undefined : JSON.stringify({ ...body, source: { project: PROJECT, ...source } }),
     });
   } catch {
-    throw new ApiError(`The tracker server isn't reachable at ${BASE}. Start it with "npm start" (or "npm run dev") in the tracker folder.`);
+    throw new ApiError(`The Squire server isn't reachable at ${BASE}. Start it with "npm start" (or "npm run dev") in the Squire folder.`);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `The tracker answered ${res.status}.`);
+  if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Squire answered ${res.status}.`);
   return data as T;
 }
 
@@ -100,7 +100,7 @@ const INSTRUCTIONS = `This is the user's personal task board. You keep it up to 
 /* ---------- server ---------- */
 
 function build() {
-  const server = new McpServer({ name: "tracker", version: "0.1.0" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "squire", version: "0.1.0" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
 
   server.registerTool(
     "list_tags",

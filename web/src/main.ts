@@ -325,7 +325,7 @@ addEventListener("resize", fit);
 /* ---------- start ---------- */
 function dateline() {
   const d = new Date();
-  return `TRACKER · ${WD[d.getDay()].toUpperCase()} ${pad2(d.getDate())} ${MO[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
+  return `SQUIRE · ${WD[d.getDay()].toUpperCase()} ${pad2(d.getDate())} ${MO[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
 }
 
 /** Re-render when the day changes, so countdowns and late labels stay honest. */
