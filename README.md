@@ -3,8 +3,9 @@
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
 
-Status: milestone 1 of the [spec](docs/spec.md#9-milestones). The server, database and
-read API work, and the board renders read-only with the real column rules. Editing comes next.
+Status: milestone 2 of the [spec](docs/spec.md#9-milestones). The board is interactive:
+complete (with undo), reopen, start, pause, pin, steps, drag and keyboard moves, all saved.
+Next: the MCP server and live updates.
 
 ## Run it
 
@@ -34,6 +35,18 @@ http://localhost:4310.
 | `GET /api/tags` | Tags |
 | `GET /api/cards` | Open cards. Filters: `tag`, `column` (overdue, doing, todo, waiting, backlog, done), `q`, `done=1` |
 | `GET /api/cards/:id` | One card with its history |
+| `POST /api/cards` | Create: `title`, plus optional `notes`, `date`, `column`, `tags`, `label`, `owner`, `steps`, `dependsOn`, `waitingOn` |
+| `PATCH /api/cards/:id` | Edit `title`, `short`, `notes`, `date`, `label`, `owner`, `tags`, `pinned` |
+| `POST /api/cards/:id/move` | `column` and/or a place: `rank`, or `after` / `before` (neighbouring card ids) |
+| `POST /api/cards/:id/complete`, `/reopen` | Finish, or put back (to its previous column unless `column` is given) |
+| `POST /api/cards/:id/steps`, `PATCH`/`DELETE .../steps/:step` | Add, tick or rename, remove a step |
+| `PUT /api/cards/:id/dependencies` | `dependsOn`: groups of alternatives, e.g. `[["a"],["b","c"]]` = a and (b or c) |
+| `POST /api/cards/:id/waiting-on`, `.../waiting-on/resolve` | Add `{ text, checkBack? }`; resolve one (`id`) or all |
+| `POST /api/cards/:id/notes` | Append `note` to the notes |
+
+Writes record who made them: send `X-Actor: agent` from an agent (default `user`), and
+optionally a `source` object in the body (`project`, `label`, `link`). Errors come back as
+`{ "error": "..." }` with status 400 or 404.
 
 ## Layout
 
