@@ -49,7 +49,7 @@ export const S = {
   tagDraft: null as { id: string; name: string; color: string } | null,
 };
 
-const SEL_KEY = "tracker.tags";
+const SEL_KEY = "squire.tags";
 
 export function load(data: BoardData) {
   S.tags = data.tags;

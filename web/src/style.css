@@ -1,4 +1,4 @@
-/* Tracker: horizontal lanes of one fixed width. The board shows only whole columns and always
+/* Squire: horizontal lanes of one fixed width. The board shows only whole columns and always
    snaps to a column; the overview is just the first column. Tags are top-level areas. */
 :root{--bg:#0b0c0e;--surface:#141619;--hover:#1a1d21;--raise:#20242a;--raise2:#2a2f37;--well:#262a31;--track:#2e333b;
   --ink:#ecebe7;--ink2:#c4c8cf;--ink3:#b0b4bc;--soft:#8b9099;--dim:#5f646d;--line:#4a505a;

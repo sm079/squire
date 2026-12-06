@@ -23,7 +23,7 @@ beforeAll(async () => {
     new StdioClientTransport({
       command: process.execPath,
       args: ["--disable-warning=ExperimentalWarning", "mcp/run.mjs"],
-      env: { ...getDefaultEnvironment(), TRACKER_URL: `http://127.0.0.1:${port}`, TRACKER_PROJECT: "errands" },
+      env: { ...getDefaultEnvironment(), SQUIRE_URL: `http://127.0.0.1:${port}`, SQUIRE_PROJECT: "errands" },
       stderr: "pipe",
     }),
   );

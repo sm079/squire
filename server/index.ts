@@ -20,5 +20,5 @@ if (existsSync("dist/web")) {
 }
 
 serve({ fetch: app.fetch, port: PORT, hostname: "127.0.0.1" }, ({ port }) =>
-  console.log(`Tracker API on http://localhost:${port}  (database: ${DB_FILE})`),
+  console.log(`Squire API on http://localhost:${port}  (database: ${DB_FILE})`),
 );
