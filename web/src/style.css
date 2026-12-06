@@ -358,3 +358,21 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .e-v.e-steps>input{flex:none}
 .e-step{align-items:center}
 .e-step input{flex:1 1 auto;width:0}
+/* list rows: everything lines up with the first line of the title, not the middle of the row.
+   --first is the height of one line of the title; each item is offset to centre on it. */
+.pr,.ubr,.dlr,.drow,.e-found button{--first:calc(1em * var(--lh))}
+.pr{--lh:1.3;align-items:start}
+.pr .t,.dlr>span,.ubr>span,.drow .t,.e-found button{align-items:flex-start}
+.pr .chk{margin-top:calc((var(--first) - 18px) / 2)}
+.pr b{margin-top:calc((var(--first) - 11.5px) / 2)}
+.pr .unpin{margin-top:calc((var(--first) - 22px) / 2)}
+.pr .mini,.dlr .mini,.ubr .mini,.drow .mini,.e-found .mini{margin-top:calc((var(--first) - 7px) / 2)}
+.pr .minis,.dlr .minis,.ubr .minis,.drow .minis,.e-found .minis{margin-top:calc((var(--first) - 7px) / 2)}
+.pr .minis .mini,.dlr .minis .mini,.ubr .minis .mini,.drow .minis .mini,.e-found .minis .mini{margin-top:0}
+.dlr{--lh:1.3}
+.ubr{--lh:1.5;align-items:start}
+.ubr>span{line-height:1.5;padding-top:calc((26px - var(--first)) / 2)}
+.drow{--lh:1.5;align-items:start}
+.drow .chk{margin-top:calc((var(--first) - 20px) / 2)}
+.drow time{margin-top:calc((var(--first) - 11px) / 2)}
+.e-found button{--lh:1.5;line-height:1.5}
