@@ -1,0 +1,22 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+
+# local data and secrets
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.*
+
+# editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
