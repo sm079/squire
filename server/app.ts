@@ -1,5 +1,7 @@
 /** HTTP API. The UI and the MCP server both go through here, so all validation lives in the store. */
+import { EventEmitter } from "node:events";
 import { Hono, type Context } from "hono";
+import { streamSSE } from "hono/streaming";
 import { BoardRules } from "../shared/board.js";
 import type { Actor, Card, Source } from "../shared/types.js";
 import { HttpError, type Store, validateNew } from "./store.js";
@@ -27,8 +29,20 @@ async function bodyOf(c: Context): Promise<Record<string, unknown>> {
   throw new HttpError(400, "Expected a JSON object body.");
 }
 
+/** A change, as sent to open boards. `client` lets a board ignore its own writes. */
+export interface ChangeEvent {
+  kind: "card" | "reload";
+  card?: Card;
+  actor: Actor;
+  client?: string;
+}
+
 export function createApp(store: Store) {
   const app = new Hono().basePath("/api");
+  const bus = new EventEmitter();
+  bus.setMaxListeners(0);
+  const announce = (c: Context, e: Omit<ChangeEvent, "client">) =>
+    bus.emit("change", { ...e, client: c.req.header("x-client") } satisfies ChangeEvent);
   const withShown = (card: Card) => {
     const rules = new BoardRules(store.cards(), store.today());
     return { ...card, shownIn: rules.shownIn(card), late: rules.isLate(card) };
@@ -37,10 +51,29 @@ export function createApp(store: Store) {
   const write = (fn: (id: string, body: Record<string, unknown>, src: Source, c: Context) => Card) => async (c: Context) => {
     const body = await bodyOf(c);
     const { source: _, ...rest } = body;
-    return c.json(withShown(fn(c.req.param("id") ?? "", rest, sourceOf(c, body), c)));
+    const src = sourceOf(c, body);
+    const card = fn(c.req.param("id") ?? "", rest, src, c);
+    announce(c, { kind: "card", card, actor: src.actor });
+    return c.json(withShown(card));
   };
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  /** Server-sent events: one "change" event per write, plus a ping every 25 s. */
+  app.get("/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const send = (e: ChangeEvent) => void stream.writeSSE({ event: "change", data: JSON.stringify(e) });
+      bus.on("change", send);
+      stream.onAbort(() => {
+        bus.off("change", send);
+      });
+      while (!stream.aborted) {
+        await stream.writeSSE({ event: "ping", data: "" });
+        await stream.sleep(25_000);
+      }
+      bus.off("change", send);
+    }),
+  );
 
   /** Everything the UI needs to draw the board. */
   app.get("/board", (c) => c.json(store.board()));
@@ -74,7 +107,9 @@ export function createApp(store: Store) {
   app.post("/cards", async (c) => {
     const body = await bodyOf(c);
     const { source: _, ...rest } = body;
-    const card = store.createCard(validateNew(rest, store), sourceOf(c, body));
+    const src = sourceOf(c, body);
+    const card = store.createCard(validateNew(rest, store), src);
+    announce(c, { kind: "card", card, actor: src.actor });
     return c.json(withShown(card), 201);
   });
 
@@ -84,7 +119,9 @@ export function createApp(store: Store) {
   /** Body: { column?, rank?, after?, before? }. Responds with { card, renumbered }. */
   app.post("/cards/:id/move", async (c) => {
     const body = await bodyOf(c);
-    const r = store.move(c.req.param("id"), body, sourceOf(c, body));
+    const src = sourceOf(c, body);
+    const r = store.move(c.req.param("id"), body, src);
+    announce(c, r.renumbered ? { kind: "reload", actor: src.actor } : { kind: "card", card: r.card, actor: src.actor });
     return c.json({ card: withShown(r.card), renumbered: r.renumbered });
   });
 

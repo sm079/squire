@@ -3,9 +3,8 @@
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
 
-Status: milestone 2 of the [spec](docs/spec.md#9-milestones). The board is interactive:
-complete (with undo), reopen, start, pause, pin, steps, drag and keyboard moves, all saved.
-Next: the MCP server and live updates.
+Status: milestone 3 of the [spec](docs/spec.md#9-milestones). The board is interactive, agents
+can use it through MCP, and open boards update live. Next: editing cards in the UI.
 
 ## Run it
 
@@ -24,14 +23,35 @@ http://localhost:4310.
 
 | Script | |
 |---|---|
-| `npm test` | Column rules and API tests |
+| `npm test` | Column rules, API and MCP tests |
 | `npm run typecheck` | TypeScript, no output |
+
+## Connect an agent (MCP)
+
+The MCP server runs over stdio and talks to the tracker's API, so start the tracker first
+(`npm start` or `npm run dev`). Register it with your MCP client using the absolute path of
+this folder, for example in Claude Code:
+
+```sh
+claude mcp add tracker -- node /path/to/tracker/mcp/run.mjs
+```
+
+Tools: `list_tags`, `list_cards`, `get_card`, `create_card`, `update_card`, `move_card`,
+`complete_card`, `reopen_card`, `add_step`, `set_step`, `set_dependencies`,
+`set_waiting_on`, `clear_waiting_on`, `pin_card`, `add_note`. Their descriptions tell the
+agent how to keep the board tidy (look before creating, short titles, detail in notes,
+record what a card waits on, never delete).
+
+Changes are attributed to the agent, with the folder the client started the server in as
+the source project. Optional environment: `TRACKER_URL` (default `http://127.0.0.1:4310`),
+`TRACKER_PROJECT` (overrides the source project).
 
 ## API
 
 | Endpoint | |
 |---|---|
 | `GET /api/board` | Tags and all cards, as the UI uses them |
+| `GET /api/events` | Server-sent events: one `change` event per write (`{ kind, card, actor }`) |
 | `GET /api/tags` | Tags |
 | `GET /api/cards` | Open cards. Filters: `tag`, `column` (doing, todo, waiting, backlog, done), `late=1`, `q`, `done=1` |
 | `GET /api/cards/:id` | One card with its history |
@@ -52,5 +72,6 @@ optionally a `source` object in the body (`project`, `label`, `link`). Errors co
 
 - `shared/`: types and the column rules, used by both server and UI
 - `server/`: HTTP API, SQLite storage, sample data
+- `mcp/`: the MCP server for agents
 - `web/`: the board UI (Vite, TypeScript, no framework)
 - `docs/spec.md`: what it is and how it behaves; `docs/prototype.html`: the design reference

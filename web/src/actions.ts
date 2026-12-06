@@ -77,6 +77,8 @@ const waitLine = (c: Card) => {
 
 /* ---------- completing ---------- */
 const pending = new Map<string, { stage: 1 | 2; t: number }>();
+/** A completion is mid-animation. */
+export const completing = () => pending.size > 0;
 
 /** Tick a card. A second click within about a second cancels. */
 export function complete(id: string, origin?: Element | null) {
@@ -163,7 +165,7 @@ export function restore(id: string) {
   c.column = c.prevColumn && c.prevColumn !== "done" ? c.prevColumn : "todo";
   c.doneAt = null;
   changed();
-  fx.entered = id;
+  fx.entered.add(id);
   render(true);
   toast(`Back on the board: ${esc(c.title)}`, undoTo(before));
   send(id, () => api.reopen(id));

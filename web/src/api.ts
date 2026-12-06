@@ -1,10 +1,13 @@
 /** Thin client for the REST API. Every write is sent as the user. */
 import type { BoardData, Card, Column } from "../../shared/types.js";
 
+/** Identifies this tab, so it can ignore its own changes when they come back on the event stream. */
+export const CLIENT = crypto.randomUUID();
+
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { "content-type": "application/json", "x-actor": "user" },
+    headers: { "content-type": "application/json", "x-actor": "user", "x-client": CLIENT },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));

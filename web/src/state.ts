@@ -15,6 +15,8 @@ export const S = {
   owner: "all" as OwnerFilter,
   q: "",
   expanded: new Set<string>(),
+  /** Cards the agent added or changed that the user hasn't looked at yet. */
+  fresh: new Set<string>(),
 };
 
 const SEL_KEY = "tracker.tags";

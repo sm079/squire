@@ -95,6 +95,9 @@ export function flip(m: Map<string, [number, number]>) {
   });
 }
 
+/** Run after every render (used by live updates to watch the cards marked new). */
+export const afterRender: (() => void)[] = [];
+
 export function render(animate = false) {
   const m = animate ? snap() : null,
     sl = board.scrollLeft;
@@ -129,7 +132,9 @@ export function render(animate = false) {
   fadeAll();
   updateDock();
   fx.ready = new Set();
-  fx.entered = fx.done = fx.pin = null;
+  fx.entered = new Set();
+  fx.done = fx.pin = null;
+  afterRender.forEach((f) => f());
   fx.sub = null;
 }
 
