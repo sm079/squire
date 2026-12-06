@@ -31,9 +31,10 @@ export const isValidDay = (s: unknown): s is string =>
  *
  *   done                               -> Done
  *   column is doing                    -> Doing   (the user chose to work on it)
- *   date has passed                    -> Overdue
  *   unmet dependency or open waitingOn -> Waiting
  *   otherwise                          -> its own column (To do or Backlog)
+ *
+ * Being late is a property of the card (red countdown), not a column.
  */
 export class BoardRules {
   readonly byId: Map<string, Card>;
@@ -78,15 +79,45 @@ export class BoardRules {
       ? "done"
       : c.column === "doing"
         ? "doing"
-        : this.isLate(c)
-          ? "overdue"
-          : this.isWaiting(c)
-            ? "waiting"
-            : c.column;
+        : this.isWaiting(c)
+          ? "waiting"
+          : c.column;
 
-  /** Would the card show in `col` if its own column were `col`? Used to decide valid drops. */
+  /** Would the card show in `col` if its own column were `col`? */
   wouldShowIn = (c: Card, col: Column): boolean => this.shownIn({ ...c, column: col }) === col;
+
+  /** The column a card goes back to when paused: where it was before it was started. */
+  pauseColumn = (c: Card): Column =>
+    c.column !== "doing" ? c.column : c.prevColumn === "backlog" ? "backlog" : "todo";
+
+  /** Which own column a drop on `lane` gives the card, or null if the lane won't take it. */
+  dropColumn = (c: Card, lane: Shown): Column | null => {
+    if (lane === "done") return "done";
+    if (lane === "waiting") {
+      // the automatic column only takes a card by giving it back its own column
+      const back = this.pauseColumn(c);
+      return this.shownIn({ ...c, column: back }) === lane ? back : null;
+    }
+    return this.wouldShowIn(c, lane) ? lane : null;
+  };
+
+  /** One rule for every drop: a column accepts a card if the card would end up showing there. */
+  accepts = (c: Card, lane: Shown): boolean => this.dropColumn(c, lane) !== null;
 }
 
 /** Cards in priority order (rank, then creation as a tiebreak). */
 export const byRank = (a: Card, b: Card) => a.rank - b.rank || a.createdAt.localeCompare(b.createdAt);
+
+/**
+ * A rank that sorts between two neighbours (either may be missing). Ranks are global, so
+ * only the neighbours in the target column matter; other columns' cards can sit anywhere.
+ */
+export function rankBetween(prev: number | null, next: number | null, fallback: number): number {
+  if (prev != null && next != null) return (prev + next) / 2;
+  if (prev != null) return prev + 1;
+  if (next != null) return next - 1;
+  return fallback;
+}
+
+/** Gaps this small risk losing order to float precision; the server renumbers when it sees one. */
+export const RANK_EPSILON = 1e-9;

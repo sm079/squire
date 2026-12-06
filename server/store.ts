@@ -1,7 +1,7 @@
 /** Reads and writes cards. All validation for writes lives here so REST and MCP share it. */
 import { randomBytes } from "node:crypto";
-import { byRank, dayKey } from "../shared/board.js";
-import type { Actor, BoardData, Card, Column, HistoryEvent, Source, Tag } from "../shared/types.js";
+import { RANK_EPSILON, byRank, dayKey, isValidDay, rankBetween } from "../shared/board.js";
+import { COLUMNS, type Actor, type BoardData, type Card, type Column, type HistoryEvent, type Source, type Tag } from "../shared/types.js";
 import { type DB, tx } from "./db.js";
 
 type Row = Record<string, unknown>;
@@ -26,6 +26,79 @@ export interface NewCard {
   doneAt?: string | null;
   /** Lower ranks first. Defaults to the bottom of the board. */
   rank?: number;
+}
+
+export interface CardPatch {
+  title?: string;
+  short?: string | null;
+  notes?: string;
+  date?: string | null;
+  label?: string | null;
+  owner?: Actor;
+  tags?: string[];
+  pinned?: boolean;
+}
+
+export interface MoveInput {
+  column?: Column;
+  rank?: number;
+  /** Id of the card that should end up just above this one. */
+  after?: string | null;
+  /** Id of the card that should end up just below this one. */
+  before?: string | null;
+}
+
+/** An error with an HTTP status, raised for bad input. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: 400 | 404 | 409,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function text(v: unknown, name: string, max: number): string {
+  if (typeof v !== "string" || !v.trim()) throw new HttpError(400, `${name} must be non-empty text.`);
+  if (v.length > max) throw new HttpError(400, `${name} is longer than ${max} characters.`);
+  return v.trim();
+}
+const optText = (v: unknown, name: string, max: number) => (v === null || v === "" ? null : text(v, name, max));
+
+/** Check a patch's values; unknown keys are refused so typos don't fail silently. */
+export function validatePatch(patch: unknown, store: Store): CardPatch {
+  if (!patch || typeof patch !== "object") throw new HttpError(400, "Expected a JSON object.");
+  const p = patch as Record<string, unknown>;
+  const known = ["title", "short", "notes", "date", "label", "owner", "tags", "pinned"];
+  const bad = Object.keys(p).filter((k) => !known.includes(k));
+  if (bad.length) throw new HttpError(400, `Unknown field${bad.length > 1 ? "s" : ""}: ${bad.join(", ")}. Editable: ${known.join(", ")}.`);
+  const out: CardPatch = {};
+  if ("title" in p) out.title = text(p.title, "title", 200);
+  if ("short" in p) out.short = optText(p.short, "short", 40);
+  if ("notes" in p) {
+    if (typeof p.notes !== "string" || p.notes.length > 20000) throw new HttpError(400, "notes must be text.");
+    out.notes = p.notes;
+  }
+  if ("date" in p) {
+    if (p.date !== null && p.date !== "" && !isValidDay(p.date)) throw new HttpError(400, "date must be a day, YYYY-MM-DD, or null.");
+    out.date = (p.date as string) || null;
+  }
+  if ("label" in p) out.label = optText(p.label, "label", 40);
+  if ("owner" in p) {
+    if (p.owner !== "user" && p.owner !== "agent") throw new HttpError(400, 'owner must be "user" or "agent".');
+    out.owner = p.owner;
+  }
+  if ("tags" in p) {
+    const known = new Set(store.tags().map((t) => t.id));
+    if (!Array.isArray(p.tags) || !p.tags.every((t) => typeof t === "string" && known.has(t)))
+      throw new HttpError(400, `tags must be a list of tag ids: ${[...known].join(", ")}.`);
+    out.tags = [...new Set(p.tags as string[])];
+  }
+  if ("pinned" in p) {
+    if (typeof p.pinned !== "boolean") throw new HttpError(400, "pinned must be true or false.");
+    out.pinned = p.pinned;
+  }
+  return out;
 }
 
 export class Store {
@@ -188,6 +261,232 @@ export class Store {
       .run(cardId, at, actor, kind, data ? JSON.stringify(data) : null, source ? JSON.stringify(source) : null);
   }
 
+  /* ---------- card actions ---------- */
+
+  private must(id: string): Card {
+    const c = this.card(id);
+    if (!c) throw new HttpError(404, `No card with id "${id}".`);
+    return c;
+  }
+
+  private touch(id: string, at = this.now()) {
+    this.db.prepare("UPDATE cards SET updated_at = ? WHERE id = ?").run(at, id);
+  }
+
+  /** Change a card's fields. Only the keys present in `patch` change. */
+  update(id: string, patch: CardPatch, source: Source): Card {
+    const before = this.must(id);
+    const p = validatePatch(patch, this);
+    const changed: Record<string, unknown> = {};
+    tx(this.db, () => {
+      const cols: [keyof CardPatch, string, (v: never) => unknown][] = [
+        ["title", "title", (v: string) => v],
+        ["short", "short", (v: string | null) => v],
+        ["notes", "notes", (v: string) => v],
+        ["date", "date", (v: string | null) => v],
+        ["label", "label", (v: string | null) => v],
+        ["owner", "owner", (v: Actor) => v],
+        ["pinned", "pinned", (v: boolean) => (v ? 1 : 0)],
+      ];
+      for (const [key, col, conv] of cols) {
+        if (!(key in p) || p[key] === before[key as keyof Card]) continue;
+        this.db.prepare(`UPDATE cards SET ${col} = ? WHERE id = ?`).run(conv(p[key] as never) as never, id);
+        changed[key] = { from: before[key as keyof Card], to: p[key] };
+      }
+      if (p.tags && p.tags.join() !== before.tags.join()) {
+        this.db.prepare("DELETE FROM card_tags WHERE card_id = ?").run(id);
+        p.tags.forEach((t, i) => this.db.prepare("INSERT INTO card_tags (card_id, tag_id, pos) VALUES (?, ?, ?)").run(id, t, i));
+        changed.tags = { from: before.tags, to: p.tags };
+      }
+      if (Object.keys(changed).length) {
+        this.touch(id);
+        const kind = Object.keys(changed).length === 1 && "pinned" in changed ? (p.pinned ? "pinned" : "unpinned") : "edited";
+        this.log(id, source.actor, kind, changed, source);
+      }
+    });
+    return this.card(id)!;
+  }
+
+  /**
+   * Move a card: to another column, and/or to a new place in priority order. Give `rank`
+   * directly, or `after` / `before` (ids of the neighbours in the target column).
+   * Moving to done completes it; moving a done card elsewhere reopens it.
+   */
+  move(id: string, m: MoveInput, source: Source): { card: Card; renumbered: boolean } {
+    const c = this.must(id);
+    const column = m.column ?? c.column;
+    if (!COLUMNS.includes(column)) throw new HttpError(400, `column must be one of ${COLUMNS.join(", ")}.`);
+    let rank = c.rank;
+    if (typeof m.rank === "number" && Number.isFinite(m.rank)) rank = m.rank;
+    else if (m.after !== undefined || m.before !== undefined) {
+      const prev = m.after ? this.must(m.after).rank : null;
+      const next = m.before ? this.must(m.before).rank : null;
+      rank = rankBetween(prev, next, c.rank);
+    }
+    if (column === "done" && c.column !== "done") {
+      this.complete(id, source);
+    } else if (column !== "done" && c.column === "done") {
+      this.reopen(id, source, column);
+    } else if (column !== c.column) {
+      tx(this.db, () => {
+        // remember where a started card came from, so pausing can put it back there
+        if (column === "doing") this.db.prepare("UPDATE cards SET col = ?, prev_col = ? WHERE id = ?").run(column, c.column, id);
+        else this.db.prepare("UPDATE cards SET col = ? WHERE id = ?").run(column, id);
+        this.touch(id);
+        const kind = column === "doing" ? "started" : c.column === "doing" ? "paused" : "moved";
+        this.log(id, source.actor, kind, { from: c.column, to: column }, source);
+      });
+    }
+    let renumbered = false;
+    if (rank !== c.rank) {
+      this.db.prepare("UPDATE cards SET rank = ? WHERE id = ?").run(rank, id);
+      if (column === c.column) this.log(id, source.actor, "reordered", null, source);
+      renumbered = this.renumberIfCrowded();
+    }
+    return { card: this.card(id)!, renumbered };
+  }
+
+  /** Mark done. `doneAt` lets an undo of a reopen put the original completion time back. */
+  complete(id: string, source: Source, doneAt?: string): Card {
+    const c = this.must(id);
+    if (c.column === "done") return c;
+    const at = this.now();
+    const when = doneAt && !Number.isNaN(Date.parse(doneAt)) ? new Date(doneAt).toISOString() : at;
+    tx(this.db, () => {
+      this.db.prepare("UPDATE cards SET col = 'done', prev_col = ?, done_at = ?, updated_at = ? WHERE id = ?").run(c.column, when, at, id);
+      this.log(id, source.actor, "completed", { from: c.column }, source, at);
+    });
+    return this.card(id)!;
+  }
+
+  /** Put a done card back, by default where it was before. */
+  reopen(id: string, source: Source, column?: Column): Card {
+    const c = this.must(id);
+    if (c.column !== "done") return c;
+    const to = column && column !== "done" ? column : c.prevColumn && c.prevColumn !== "done" ? c.prevColumn : "todo";
+    tx(this.db, () => {
+      this.db.prepare("UPDATE cards SET col = ?, done_at = NULL, updated_at = ? WHERE id = ?").run(to, this.now(), id);
+      this.log(id, source.actor, "reopened", { to }, source);
+    });
+    return this.card(id)!;
+  }
+
+  addStep(id: string, title: unknown, source: Source): Card {
+    this.must(id);
+    const t = text(title, "title", 200);
+    const { m } = this.db.prepare("SELECT MAX(pos) m FROM steps WHERE card_id = ?").get(id) as { m: number | null };
+    tx(this.db, () => {
+      this.db.prepare("INSERT INTO steps (card_id, pos, title) VALUES (?, ?, ?)").run(id, (m ?? -1) + 1, t);
+      this.touch(id);
+      this.log(id, source.actor, "step-added", { title: t }, source);
+    });
+    return this.card(id)!;
+  }
+
+  setStep(id: string, stepId: number, patch: { done?: unknown; title?: unknown }, source: Source): Card {
+    const c = this.must(id);
+    const s = c.steps.find((x) => x.id === stepId);
+    if (!s) throw new HttpError(404, `Card "${id}" has no step ${stepId}.`);
+    tx(this.db, () => {
+      if (patch.title !== undefined) {
+        const t = text(patch.title, "title", 200);
+        this.db.prepare("UPDATE steps SET title = ? WHERE id = ?").run(t, stepId);
+        this.log(id, source.actor, "step-edited", { step: stepId, from: s.title, to: t }, source);
+      }
+      if (patch.done !== undefined && !!patch.done !== s.done) {
+        this.db.prepare("UPDATE steps SET done = ? WHERE id = ?").run(patch.done ? 1 : 0, stepId);
+        this.log(id, source.actor, patch.done ? "step-done" : "step-undone", { step: stepId, title: s.title }, source);
+      }
+      this.touch(id);
+    });
+    return this.card(id)!;
+  }
+
+  removeStep(id: string, stepId: number, source: Source): Card {
+    const c = this.must(id);
+    const s = c.steps.find((x) => x.id === stepId);
+    if (!s) throw new HttpError(404, `Card "${id}" has no step ${stepId}.`);
+    tx(this.db, () => {
+      this.db.prepare("DELETE FROM steps WHERE id = ?").run(stepId);
+      this.touch(id);
+      this.log(id, source.actor, "step-removed", { title: s.title }, source);
+    });
+    return this.card(id)!;
+  }
+
+  /** Replace a card's dependencies. Each group is a list of alternatives. */
+  setDependencies(id: string, groups: unknown, source: Source): Card {
+    const c = this.must(id);
+    if (!Array.isArray(groups) || !groups.every((g) => Array.isArray(g) && g.length && g.every((x) => typeof x === "string")))
+      throw new HttpError(400, "dependsOn must be a list of non-empty lists of card ids.");
+    const gs = (groups as string[][]).map((g) => [...new Set(g)]);
+    for (const d of gs.flat()) {
+      if (d === id) throw new HttpError(400, "A card cannot depend on itself.");
+      this.must(d);
+    }
+    // refuse cycles: nothing this card depends on may (transitively) depend on it
+    const all = new Map(this.cards().map((x) => [x.id, x]));
+    const reaches = (from: string, seen = new Set<string>()): boolean => {
+      if (from === id) return true;
+      if (seen.has(from)) return false;
+      seen.add(from);
+      return (all.get(from)?.dependsOn.flat() ?? []).some((n) => reaches(n, seen));
+    };
+    const loop = gs.flat().find((d) => reaches(d));
+    if (loop) throw new HttpError(400, `That would make a loop: "${loop}" already waits on this card.`);
+    tx(this.db, () => {
+      this.db.prepare("DELETE FROM dependencies WHERE card_id = ?").run(id);
+      gs.forEach((g, gi) => g.forEach((d) => this.db.prepare("INSERT INTO dependencies (card_id, grp, depends_on) VALUES (?, ?, ?)").run(id, gi, d)));
+      this.touch(id);
+      this.log(id, source.actor, "dependencies-set", { from: c.dependsOn, to: gs }, source);
+    });
+    return this.card(id)!;
+  }
+
+  addWaitingOn(id: string, input: { text?: unknown; checkBack?: unknown }, source: Source): Card {
+    this.must(id);
+    const t = text(input.text, "text", 200);
+    const cb = input.checkBack == null || input.checkBack === "" ? null : input.checkBack;
+    if (cb !== null && !isValidDay(cb)) throw new HttpError(400, "checkBack must be a day, YYYY-MM-DD.");
+    tx(this.db, () => {
+      this.db.prepare("INSERT INTO waiting_on (card_id, text, check_back, created_at) VALUES (?, ?, ?, ?)").run(id, t, cb, this.now());
+      this.touch(id);
+      this.log(id, source.actor, "waiting-on", { text: t, checkBack: cb }, source);
+    });
+    return this.card(id)!;
+  }
+
+  /** Resolve one waiting-on entry, or all of them when `waitId` is omitted. */
+  resolveWaitingOn(id: string, waitId: number | undefined, source: Source): Card {
+    const c = this.must(id);
+    const ws = waitId === undefined ? c.waitingOn : c.waitingOn.filter((w) => w.id === waitId);
+    if (waitId !== undefined && !ws.length) throw new HttpError(404, `Card "${id}" has no open waiting-on entry ${waitId}.`);
+    tx(this.db, () => {
+      for (const w of ws) {
+        this.db.prepare("UPDATE waiting_on SET resolved_at = ? WHERE id = ?").run(this.now(), w.id);
+        this.log(id, source.actor, "waiting-resolved", { text: w.text }, source);
+      }
+      this.touch(id);
+    });
+    return this.card(id)!;
+  }
+
+  /** Append to the notes, keeping what is there. */
+  addNote(id: string, note: unknown, source: Source): Card {
+    const c = this.must(id);
+    const t = text(note, "note", 5000);
+    return this.update(id, { notes: c.notes ? `${c.notes}\n\n${t}` : t }, source);
+  }
+
+  /** Spread ranks out again when two neighbours have got too close for floats. */
+  private renumberIfCrowded(): boolean {
+    const ranks = (this.db.prepare("SELECT rank FROM cards ORDER BY rank").all() as { rank: number }[]).map((r) => r.rank);
+    if (!ranks.some((r, i) => i > 0 && r - ranks[i - 1] < RANK_EPSILON)) return false;
+    const ids = this.cards().map((c) => c.id);
+    tx(this.db, () => ids.forEach((cid, i) => this.db.prepare("UPDATE cards SET rank = ? WHERE id = ?").run(i + 1, cid)));
+    return true;
+  }
+
   isEmpty() {
     return (this.db.prepare("SELECT COUNT(*) n FROM cards").get() as { n: number }).n === 0;
   }
@@ -196,4 +495,41 @@ export class Store {
   wipe() {
     this.db.exec("DELETE FROM events; DELETE FROM waiting_on; DELETE FROM dependencies; DELETE FROM steps; DELETE FROM card_tags; DELETE FROM cards; DELETE FROM tags;");
   }
+}
+
+/** Check the body of a create request. */
+export function validateNew(body: unknown, store: Store): NewCard {
+  if (!body || typeof body !== "object") throw new HttpError(400, "Expected a JSON object.");
+  const b = { ...(body as Record<string, unknown>) };
+  const extra: Partial<NewCard> = {};
+  if ("column" in b) {
+    if (!COLUMNS.includes(b.column as Column)) throw new HttpError(400, `column must be one of ${COLUMNS.join(", ")}.`);
+    extra.column = b.column as Column;
+    delete b.column;
+  }
+  if ("steps" in b) {
+    if (!Array.isArray(b.steps)) throw new HttpError(400, "steps must be a list of titles.");
+    extra.steps = b.steps.map((s) => (typeof s === "string" ? { title: text(s, "step", 200) } : { title: text((s as { title?: unknown })?.title, "step", 200), done: !!(s as { done?: unknown }).done }));
+    delete b.steps;
+  }
+  if ("dependsOn" in b) {
+    const g = b.dependsOn;
+    if (!Array.isArray(g) || !g.every((x) => Array.isArray(x) && x.length && x.every((y) => typeof y === "string" && store.card(y))))
+      throw new HttpError(400, "dependsOn must be a list of non-empty lists of existing card ids.");
+    extra.dependsOn = g as string[][];
+    delete b.dependsOn;
+  }
+  if ("waitingOn" in b) {
+    const w = b.waitingOn;
+    const list = typeof w === "string" ? [{ text: w }] : w;
+    if (!Array.isArray(list)) throw new HttpError(400, "waitingOn must be text or a list of { text, checkBack }.");
+    extra.waitingOn = list.map((x) => {
+      const o = (typeof x === "string" ? { text: x } : x) as { text?: unknown; checkBack?: unknown };
+      if (o.checkBack != null && !isValidDay(o.checkBack)) throw new HttpError(400, "checkBack must be a day, YYYY-MM-DD.");
+      return { text: text(o.text, "waitingOn text", 200), checkBack: (o.checkBack as string) ?? null };
+    });
+    delete b.waitingOn;
+  }
+  if (!("title" in b)) throw new HttpError(400, "title is required.");
+  return { ...validatePatch(b, store), ...extra } as NewCard;
 }

@@ -27,7 +27,8 @@ describe("REST API", () => {
   it("filters cards by where they show", async () => {
     const app = setup();
     const ids = async (q: string) => ((await (await app.request(`/api/cards?${q}`)).json()) as { id: string }[]).map((c) => c.id);
-    expect(await ids("column=overdue")).toEqual(["copy", "passport", "domain"]);
+    expect(await ids("late=1")).toEqual(["copy", "passport", "domain", "design", "meta"]);
+    expect(await ids("column=todo&late=1")).toEqual(["copy", "passport", "domain"]);
     expect(await ids("column=waiting&tag=travel")).toEqual(["flights", "insurance", "visa"]);
     expect(await ids("q=privacy")).toEqual(["analytics", "privacy"]);
     expect(await ids("column=done")).not.toHaveLength(0);

@@ -20,7 +20,7 @@ describe("days", () => {
 });
 
 describe("where a card shows", () => {
-  it("follows done > doing > overdue > waiting > own column", () => {
+  it("follows done > doing > waiting > own column; late is only a property", () => {
     const dep = mk({ id: "dep" });
     const cards = [
       dep,
@@ -35,7 +35,9 @@ describe("where a card shows", () => {
     const at = (id: string) => r.shownIn(r.byId.get(id)!);
     expect(at("done")).toBe("done");
     expect(at("doingLate")).toBe("doing");
-    expect(at("late")).toBe("overdue");
+    expect(at("late")).toBe("waiting");
+    expect(r.isLate(r.byId.get("late")!)).toBe(true);
+    expect(r.isLate(r.byId.get("done")!)).toBe(false);
     expect(at("blocked")).toBe("waiting");
     expect(at("waits")).toBe("waiting");
     expect(at("later")).toBe("backlog");
@@ -49,6 +51,25 @@ describe("where a card shows", () => {
     expect(r.shownIn(r.byId.get("and")!)).toBe("waiting");
     expect(r.openGroups(r.byId.get("and")!)).toEqual([["a"]]);
     expect(r.shownIn(r.byId.get("gone")!)).toBe("todo");
+  });
+
+  it("accepts a drop only where the card would end up showing", () => {
+    const blocker = mk({ id: "blocker" });
+    const lateStarted = mk({ column: "doing", prevColumn: "backlog", date: "2026-12-08" });
+    const lateTodo = mk({ column: "todo", date: "2026-12-01" });
+    const blockedStarted = mk({ column: "doing", prevColumn: "todo", dependsOn: [["blocker"]] });
+    const plain = mk({ column: "todo" });
+    const r = new BoardRules([blocker, lateStarted, blockedStarted, plain], T);
+    // being late changes nothing about where a card can go
+    expect(r.dropColumn(lateStarted, "backlog")).toBe("backlog");
+    expect(r.dropColumn(lateTodo, "backlog")).toBe("backlog");
+    expect(r.accepts(lateStarted, "waiting")).toBe(false);
+    expect(r.dropColumn(blockedStarted, "waiting")).toBe("todo");
+    // nothing else can be put in the automatic column
+    expect(r.accepts(plain, "waiting")).toBe(false);
+    expect(r.dropColumn(plain, "backlog")).toBe("backlog");
+    expect(r.dropColumn(plain, "done")).toBe("done");
+    expect(r.pauseColumn(mk({ column: "doing" }))).toBe("todo");
   });
 
   it("says which columns would accept a card", () => {

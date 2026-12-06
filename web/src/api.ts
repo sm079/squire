@@ -1,0 +1,27 @@
+/** Thin client for the REST API. Every write is sent as the user. */
+import type { BoardData, Card, Column } from "../../shared/types.js";
+
+async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: { "content-type": "application/json", "x-actor": "user" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `The server answered ${res.status}.`);
+  return data as T;
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  board: () => req<BoardData>("GET", "/board"),
+  complete: (id: string, doneAt?: string | null) => req<Card>("POST", `/cards/${enc(id)}/complete`, doneAt ? { doneAt } : {}),
+  reopen: (id: string, column?: Column) => req<Card>("POST", `/cards/${enc(id)}/reopen`, column ? { column } : {}),
+  move: (id: string, m: { column?: Column; rank?: number }) =>
+    req<{ card: Card; renumbered: boolean }>("POST", `/cards/${enc(id)}/move`, m),
+  patch: (id: string, p: Partial<Pick<Card, "title" | "notes" | "date" | "pinned" | "tags" | "label">>) =>
+    req<Card>("PATCH", `/cards/${enc(id)}`, p),
+  addStep: (id: string, title: string) => req<Card>("POST", `/cards/${enc(id)}/steps`, { title }),
+  setStep: (id: string, step: number, done: boolean) => req<Card>("PATCH", `/cards/${enc(id)}/steps/${step}`, { done }),
+};
