@@ -1,7 +1,7 @@
 /** Reads and writes cards. All validation for writes lives here so REST and MCP share it. */
 import { randomBytes } from "node:crypto";
 import { RANK_EPSILON, byRank, dayKey, isValidDay, rankBetween } from "../shared/board.js";
-import { COLUMNS, type Actor, type BoardData, type Card, type Column, type HistoryEvent, type Source, type Tag } from "../shared/types.js";
+import { COLUMNS, TAG_COLORS, type Actor, type BoardData, type Card, type Column, type HistoryEvent, type Source, type Tag } from "../shared/types.js";
 import { type DB, tx } from "./db.js";
 
 type Row = Record<string, unknown>;
@@ -117,7 +117,7 @@ export class Store {
   }
 
   cards(): Card[] {
-    const rows = this.db.prepare("SELECT * FROM cards").all() as Row[];
+    const rows = this.db.prepare("SELECT * FROM cards WHERE deleted_at IS NULL").all() as Row[];
     const tags = this.group(this.db.prepare("SELECT card_id, tag_id FROM card_tags ORDER BY pos").all() as Row[]);
     const steps = this.group(this.db.prepare("SELECT * FROM steps ORDER BY pos, id").all() as Row[]);
     const deps = this.group(this.db.prepare("SELECT * FROM dependencies ORDER BY grp").all() as Row[]);
@@ -198,6 +198,38 @@ export class Store {
   }
 
   /* ---------- writes ---------- */
+
+  /** Create a tag from a name; the id is derived from it, the colour picked from a palette. */
+  createTag(input: { name?: unknown; color?: unknown }): Tag {
+    const name = text(input.name, "name", 40);
+    const existing = this.tags();
+    if (existing.some((t) => t.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, `There is already a tag called "${name}".`);
+    const base = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "tag";
+    let id = base;
+    for (let n = 2; existing.some((t) => t.id === id); n++) id = `${base}-${n}`;
+    let color: string;
+    if (input.color !== undefined) {
+      if (typeof input.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(input.color)) throw new HttpError(400, "color must look like #7aa2ff.");
+      color = input.color;
+    } else {
+      const used = new Set(existing.map((t) => t.color.toLowerCase()));
+      color = TAG_COLORS.find((c) => !used.has(c)) ?? TAG_COLORS[existing.length % TAG_COLORS.length];
+    }
+    this.addTag({ id, name, color });
+    return { id, name, color };
+  }
+
+  /** Rename or recolour a tag. */
+  updateTag(id: string, input: { name?: unknown; color?: unknown }): Tag {
+    const t = this.tags().find((x) => x.id === id);
+    if (!t) throw new HttpError(404, `No tag with id "${id}".`);
+    const name = input.name === undefined ? t.name : text(input.name, "name", 40);
+    if (this.tags().some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, `There is already a tag called "${name}".`);
+    if (input.color !== undefined && (typeof input.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(input.color))) throw new HttpError(400, "color must look like #7aa2ff.");
+    const color = (input.color as string | undefined) ?? t.color;
+    this.db.prepare("UPDATE tags SET name = ?, color = ? WHERE id = ?").run(name, color, id);
+    return { id, name, color };
+  }
 
   addTag(t: Tag & { pos?: number }) {
     const pos = t.pos ?? ((this.db.prepare("SELECT MAX(pos) m FROM tags").get() as { m: number | null }).m ?? 0) + 1;
@@ -471,6 +503,28 @@ export class Store {
     return this.card(id)!;
   }
 
+  /** Hide a card. It stays in the database (with its history) and can be restored. */
+  deleteCard(id: string, source: Source): Card {
+    const c = this.must(id);
+    tx(this.db, () => {
+      this.db.prepare("UPDATE cards SET deleted_at = ? WHERE id = ?").run(this.now(), id);
+      this.log(id, source.actor, "deleted", null, source);
+    });
+    return c;
+  }
+
+  restoreCard(id: string, source: Source): Card {
+    const row = this.db.prepare("SELECT deleted_at FROM cards WHERE id = ?").get(id) as { deleted_at: string | null } | undefined;
+    if (!row) throw new HttpError(404, `No card with id "${id}".`);
+    if (row.deleted_at) {
+      tx(this.db, () => {
+        this.db.prepare("UPDATE cards SET deleted_at = NULL, updated_at = ? WHERE id = ?").run(this.now(), id);
+        this.log(id, source.actor, "restored", null, source);
+      });
+    }
+    return this.card(id)!;
+  }
+
   /** Append to the notes, keeping what is there. */
   addNote(id: string, note: unknown, source: Source): Card {
     const c = this.must(id);
@@ -529,6 +583,11 @@ export function validateNew(body: unknown, store: Store): NewCard {
       return { text: text(o.text, "waitingOn text", 200), checkBack: (o.checkBack as string) ?? null };
     });
     delete b.waitingOn;
+  }
+  if ("rank" in b) {
+    if (typeof b.rank !== "number" || !Number.isFinite(b.rank)) throw new HttpError(400, "rank must be a number.");
+    extra.rank = b.rank;
+    delete b.rank;
   }
   if (!("title" in b)) throw new HttpError(400, "title is required.");
   return { ...validatePatch(b, store), ...extra } as NewCard;

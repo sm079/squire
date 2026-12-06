@@ -95,3 +95,38 @@ describe("writes", () => {
     expect((await call("POST", "/cards", { notes: "no title" })).status).toBe(400);
   });
 });
+
+describe("tags", () => {
+  it("creates tags with a derived id and a free colour", async () => {
+    const { call } = setup();
+    const t = await call("POST", "/tags", { name: "Side Project!" });
+    expect(t.status).toBe(201);
+    expect(t.body).toMatchObject({ id: "side-project", name: "Side Project!" });
+    expect(["#7aa2ff", "#ffb547", "#4fd1b8", "#c3a6ff"]).not.toContain(t.body.color);
+    expect((await call("POST", "/tags", { name: "side project!" })).status).toBe(409);
+    expect((await call("POST", "/tags", { name: "" })).status).toBe(400);
+    const c = await call("POST", "/cards", { title: "Sketch the idea", tags: ["side-project"], rank: -5 });
+    expect(c.body.rank).toBe(-5);
+  });
+});
+
+describe("deleting and tag edits", () => {
+  it("hides a deleted card, unblocks its dependents, and restores it", async () => {
+    const { call } = setup();
+    expect((await call("GET", "/cards/metareview")).body.shownIn).toBe("waiting");
+    expect((await call("DELETE", "/cards/meta")).body).toEqual({ deleted: "meta" });
+    expect((await call("GET", "/cards/meta")).status).toBe(404);
+    expect((await call("GET", "/cards/metareview")).body.shownIn).toBe("todo");
+    const r = await call("POST", "/cards/meta/restore");
+    expect(r.body).toMatchObject({ id: "meta", column: "doing" });
+    const kinds = (await call("GET", "/cards/meta")).body.history.map((e: { kind: string }) => e.kind);
+    expect(kinds.slice(-2)).toEqual(["deleted", "restored"]);
+  });
+
+  it("renames and recolours tags", async () => {
+    const { call } = setup();
+    expect((await call("PATCH", "/tags/home", { name: "Flat", color: "#ff7eb6" })).body).toEqual({ id: "home", name: "Flat", color: "#ff7eb6" });
+    expect((await call("PATCH", "/tags/home", { name: "travel" })).status).toBe(409);
+    expect((await call("PATCH", "/tags/home", { color: "pink" })).status).toBe(400);
+  });
+});

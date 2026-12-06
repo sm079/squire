@@ -1,8 +1,8 @@
 /** HTML templates, ported from the prototype. Pure functions of the state. */
 import { dayNum, daysUntil, keyOfDayNum } from "../../shared/board.js";
-import type { Card, Shown } from "../../shared/types.js";
+import { TAG_COLORS, type Card, type Shown } from "../../shared/types.js";
 import { CHECK, CHEV, GRIP, LOCK, PIN, UNLOCK, ARL, ARR } from "./icons.js";
-import { S, doneDay, history, inScope, isDone, multi, nm, todayStats, vis } from "./state.js";
+import { S, doneDay, history, inScope, isDone, multi, nm, todayStats, vis, type Draft } from "./state.js";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -89,8 +89,9 @@ export function cardHTML(c: Card) {
     sd = sub.filter((s) => s.done).length,
     unb = R.dependents(c.id).length,
     nxt = sub.find((s) => !s.done),
-    open = S.expanded.has(c.id);
-  const cls = ["card", lt && "late", open && "open", fx.ready.has(c.id) && "unlocked", fx.entered.has(c.id) && "enter", S.fresh.has(c.id) && "fresh"]
+    editing = S.draft?.id === c.id ? S.draft : null,
+    open = S.expanded.has(c.id) || !!editing;
+  const cls = ["card", lt && "late", open && "open", editing && "editing", fx.ready.has(c.id) && "unlocked", fx.entered.has(c.id) && "enter", S.fresh.has(c.id) && "fresh"]
     .filter(Boolean)
     .join(" ");
   const checkBacks = c.waitingOn.filter((x) => x.checkBack);
@@ -103,13 +104,13 @@ export function cardHTML(c: Card) {
   <div class="meta">${tagMarks(c)}${c.label ? `<span class="lbl">${esc(c.label)}</span>` : ""}${c.pinned ? `<span class="pin" title="Pinned">${PIN}</span>` : ""}${c.owner === "agent" ? '<span class="agent">Agent</span>' : ""}${sub.length ? `<span class="subp"><span class="segs">${sub.map((s) => `<i class="${s.done ? "on" : ""}"></i>`).join("")}</span>${sd}/${sub.length}</span>` : ""}${w ? `<span class="wait">${LOCK}<span>waiting on ${waitParts(c, " or ").join(", ")}</span></span>` : c.dependsOn.length ? `<span class="ready">${UNLOCK}ready</span>` : ""}${unb ? `<span class="unb">↳ unblocks ${unb}</span>` : ""}<button class="chev" data-act="open" aria-label="Details" aria-expanded="${open}">${CHEV}</button></div>
   ${nxt ? `<div class="nextstep">Next step: <b>${esc(nxt.title)}</b></div>` : ""}
   <div class="more"><div><div class="more-in">
-    ${c.notes ? `<p class="note">${esc(c.notes)}</p>` : ""}
+    ${editing ? editHTML(c, editing) : `${c.notes ? `<p class="note">${esc(c.notes)}</p>` : ""}
     ${w ? `<p class="waitfull">${LOCK}<span>Waiting on ${waitParts(c, " <i>or</i> ").join(" <i>and</i> ")}${checkBacks.length ? ` <span class="cb">· check back ${checkBacks.map((x) => fmt(x.checkBack)).join(", ")}</span>` : ""}</span></p>` : ""}
     ${sub.length ? `<ul class="subs">${sub.map((s, i) => `<li class="${s.done ? "on" : ""}${fx.sub && fx.sub.id === c.id && fx.sub.i === i ? " just" : ""}"><button class="schk" data-act="sub" data-i="${i}" aria-pressed="${s.done}" aria-label="${esc(s.title)}">${CHECK}</button><span>${esc(s.title)}</span></li>`).join("")}</ul>` : ""}
     <label class="addsub"><span>+</span><input data-add placeholder="${sub.length ? "Add a step" : "Break it into steps (optional)"}"></label>
     ${sub.length && sd === sub.length ? `<div class="alldone">All steps done<button data-act="done">Complete card</button></div>` : ""}
-    <div class="facts">${c.column === "doing" ? '<button data-act="pause">Pause</button>' : '<button data-act="start">Start</button>'}<button data-act="pin">${c.pinned ? "Unpin" : "Pin"}</button><button data-act="stub">${c.date ? "Change date" : "Add date"}</button><button data-act="stub">Edit</button></div>
-    ${origin(c)}
+    <div class="facts">${c.column === "doing" ? '<button data-act="pause">Pause</button>' : '<button data-act="start">Start</button>'}<button data-act="pin">${c.pinned ? "Unpin" : "Pin"}</button><button data-act="edit" data-focus="date">${c.date ? "Change date" : "Add date"}</button><button data-act="edit">Edit</button></div>
+    ${origin(c)}`}
   </div></div></div>
 </article>`;
 }
@@ -190,7 +191,7 @@ function ovLane() {
     <section class="panel"><h3>PINNED <b>${pad2(pins.length)}</b></h3>${pins.length ? pins.map(prow).join("") : '<p class="pempty">Press P on a card, or drag it here, to keep it in view.</p>'}</section>
     ${dl.length ? `<section class="panel"><h3>DEADLINES</h3>${dl.map((c) => `<div class="dlr${diff(c.date!) <= 7 ? " hot" : ""}" data-act="goto" data-to="${esc(c.id)}"><b>${dlLabel(c)}</b><span>${dots(c)}${esc(c.title)}</span><em>${fmt(c.date)}</em></div>`).join("")}</section>` : ""}
     ${ub.length ? `<section class="panel"><h3>UNBLOCKS THE MOST</h3>${ub.map(([c, n]) => `<div class="ubr" data-act="goto" data-to="${esc(c.id)}"><b>${n}</b><span>${dots(c)}${esc(c.title)}</span></div>`).join("")}</section>` : ""}
-    <p class="keys"><kbd>↑↓</kbd> <kbd>←→</kbd> move · <kbd>X</kbd> done · <kbd>S</kbd> start · <kbd>P</kbd> pin · <kbd>Enter</kbd> open · <kbd>Alt</kbd>+arrows move the card · <kbd>[</kbd> <kbd>]</kbd> columns</p>
+    <p class="keys"><kbd>↑↓</kbd> <kbd>←→</kbd> move · <kbd>X</kbd> done · <kbd>S</kbd> start · <kbd>P</kbd> pin · <kbd>Enter</kbd> open · <kbd>E</kbd> edit · <kbd>N</kbd> new card · <kbd>Alt</kbd>+arrows move the card · <kbd>[</kbd> <kbd>]</kbd> columns</p>
   </div></section>`;
 }
 
@@ -201,7 +202,7 @@ export function boardHTML() {
     const all = S.cards.filter((c) => R.shownIn(c) === s.id && inScope(c)),
       cs = all.filter(vis);
     return `<section class="lane" data-lane="${s.id}" aria-label="${s.name}"><header class="lh"><h2 style="--c:${s.c}"${s.auto ? ' title="Cards arrive and leave by themselves"' : ""}>${s.auto ? LOCK : ""}${s.name}</h2><b>${pad2(cs.length)}</b><span>${s.hint}</span></header>
-    <div class="ll" data-lane="${s.id}">${cs.length ? cs.map(cardHTML).join("") : `<p class="empty ${!all.length ? s.id : ""}">${all.length ? "Hidden by the filter." : s.empty}</p>`}</div></section>`;
+    <div class="ll" data-lane="${s.id}">${s.id === "todo" && S.composing ? composerHTML() : ""}${cs.length ? cs.map(cardHTML).join("") : S.composing && s.id === "todo" ? "" : `<p class="empty">${all.length ? "Hidden by the filter." : s.empty}</p>`}</div></section>`;
   }).join("");
   const ds = S.cards.filter((c) => isDone(c) && vis(c)).sort((a, b) => (b.doneAt ?? "").localeCompare(a.doneAt ?? "")),
     td = ds.filter((c) => doneDay(c) === S.today),
@@ -236,10 +237,13 @@ export function tagsHTML() {
       .map((t) => {
         const on = S.sel.has(t.id),
           lateN = open.filter((c) => c.tags.includes(t.id) && S.rules.isLate(c)).length;
-        return `<span class="chip tagc${on ? " on" : ""}" style="--t:${t.color}"><button class="tb" data-act="tag" data-tag="${esc(t.id)}" aria-pressed="${on}" title="Click to add or remove"><i></i>${esc(t.name)}<b>${openN(t.id)}</b>${lateN ? `<em title="${lateN} late"></em>` : ""}</button><button class="only" data-act="tag-only" data-tag="${esc(t.id)}">ONLY</button></span>`;
+        if (S.tagDraft?.id === t.id) return tagEditHTML();
+        return `<span class="chip tagc${on ? " on" : ""}" style="--t:${t.color}"><button class="tedit" data-act="tag-edit" data-tag="${esc(t.id)}" aria-label="Rename or recolour ${esc(t.name)}">EDIT</button><button class="tb" data-act="tag" data-tag="${esc(t.id)}" aria-pressed="${on}" title="Click to add or remove"><i></i>${esc(t.name)}<b>${openN(t.id)}</b>${lateN ? `<em title="${lateN} late"></em>` : ""}</button><button class="only" data-act="tag-only" data-tag="${esc(t.id)}">ONLY</button></span>`;
       })
       .join("") +
-    `<button class="chip add" data-act="stub">+ Tag</button>`
+    (S.addingTag
+      ? `<span class="chip addtag"><input data-newtag maxlength="40" placeholder="Tag name, Enter to add" aria-label="New tag name"></span>`
+      : `<button class="chip add" data-act="add-tag">+ Tag</button>`)
   );
 }
 
@@ -251,4 +255,49 @@ export function dockHTML() {
     const n = cnt(c.id);
     return `<button class="dk" data-act="col" data-col="${c.id}"><span>${c.name}</span>${n !== "" ? `<b>${n}</b>` : ""}</button>`;
   }).join("")}</div><button class="arr" data-act="col-next" aria-label="Next column">${ARR}</button>`;
+}
+
+/* ---------- editing ---------- */
+function composerHTML() {
+  const ts = S.tags.filter((t) => S.sel.has(t.id));
+  return `<div class="composer"><input data-compose maxlength="200" placeholder="What needs doing?" aria-label="New card title"><p>${ts.length ? `Goes in ${ts.map((t) => `<span class="tg" style="--t:${t.color}"><i></i>${esc(t.name)}</span>`).join(" ")} · ` : ""}Enter to add · Esc to close</p></div>`;
+}
+
+const DAY_PICKS: [string, string][] = [["0", "Today"], ["1", "Tomorrow"], ["7", "In a week"]];
+
+function editHTML(c: Card, d: Draft) {
+  const labels = [...new Set(S.cards.map((x) => x.label).filter(Boolean))].sort() as string[];
+  const taken = new Set([c.id, ...d.deps.flat()]);
+  const q = d.q.trim().toLowerCase();
+  const found = q
+    ? S.cards.filter((x) => !isDone(x) && !taken.has(x.id) && `${x.title} ${x.short ?? ""}`.toLowerCase().includes(q)).slice(0, 6)
+    : [];
+  const depChip = (g: string[], i: number) =>
+    `<span class="e-chip${d.orGroup === i ? " target" : ""}">${g.map((x) => esc(nm(x))).join(" <i>or</i> ")}<button type="button" data-act="e-or" data-g="${i}" title="Add a card that would do instead">+ or</button><button type="button" data-act="e-undep" data-g="${i}" aria-label="Remove">×</button></span>`;
+  const orName = d.orGroup != null && d.deps[d.orGroup] ? d.deps[d.orGroup].map((x) => nm(x)).join(" or ") : null;
+  const waitChip = (w: Card["waitingOn"][number]) => {
+    const off = d.resolve.includes(w.id);
+    return `<span class="e-chip${off ? " off" : ""}">${esc(w.text)}${w.checkBack ? ` <i>· ${fmt(w.checkBack)}</i>` : ""}<button type="button" data-act="e-resolve" data-w="${w.id}">${off ? "Keep" : "Resolved"}</button></span>`;
+  };
+  return `<form class="edit" data-edit="${esc(c.id)}" autocomplete="off">
+    <input class="e-title" data-f="title" value="${esc(d.title)}" maxlength="200" aria-label="Title" placeholder="Title">
+    <textarea class="e-notes" data-f="notes" rows="3" aria-label="Notes" placeholder="Notes: why it matters, links, the exact thing to check">${esc(d.notes)}</textarea>
+    <div class="e-row"><span class="e-k">Steps</span><div class="e-v e-steps">${d.steps
+      .map(
+        (s, i) =>
+          `<div class="e-step${s.remove ? " off" : ""}"><input data-f="step" data-i="${i}" value="${esc(s.title)}" maxlength="200" aria-label="Step ${i + 1}"${s.remove ? " disabled" : ""}><button type="button" data-act="e-unstep" data-i="${i}" aria-label="${s.remove ? "Keep step" : "Remove step"}">${s.remove ? "Keep" : "×"}</button></div>`,
+      )
+      .join("")}<input data-f="newStep" value="${esc(d.newStep)}" maxlength="200" placeholder="Add a step, Enter to add" aria-label="Add a step"></div></div>
+    <div class="e-row"><span class="e-k">Date</span><div class="e-v"><input type="date" data-f="date" value="${esc(d.date)}" aria-label="Date">${DAY_PICKS.map(([n, l]) => `<button type="button" class="e-q" data-act="e-date" data-d="${n}">${l}</button>`).join("")}<button type="button" class="e-q" data-act="e-date" data-d=""${d.date ? "" : " disabled"}>No date</button></div></div>
+    <div class="e-row"><span class="e-k">Tags</span><div class="e-v">${S.tags.map((t) => `<button type="button" class="e-tag${d.tags.includes(t.id) ? " on" : ""}" style="--t:${t.color}" data-act="e-tag" data-tag="${esc(t.id)}" aria-pressed="${d.tags.includes(t.id)}"><i></i>${esc(t.name)}</button>`).join("")}</div></div>
+    <div class="e-row"><span class="e-k">Label</span><div class="e-v"><input data-f="label" value="${esc(d.label)}" list="e-labels" maxlength="40" placeholder="e.g. Documents" aria-label="Label"><datalist id="e-labels">${labels.map((l) => `<option value="${esc(l)}">`).join("")}</datalist></div></div>
+    <div class="e-row"><span class="e-k">Waits on</span><div class="e-v">${d.deps.map(depChip).join("")}<div class="e-search"><input data-f="q" value="${esc(d.q)}" placeholder="${orName ? `Instead of ${esc(orName)}…` : "Add a card it waits on"}" aria-label="Find a card it waits on">${found.length ? `<div class="e-found">${found.map((x) => `<button type="button" data-act="e-dep" data-to="${esc(x.id)}">${dots(x)}${esc(x.title)}</button>`).join("")}</div>` : q ? '<div class="e-found"><span>No open card matches.</span></div>' : ""}</div></div></div>
+    <div class="e-row"><span class="e-k">Waiting for</span><div class="e-v">${c.waitingOn.map(waitChip).join("")}<input data-f="waitText" value="${esc(d.waitText)}" maxlength="200" placeholder="A reply, a person, an event" aria-label="Waiting for"><input type="date" data-f="waitDate" value="${esc(d.waitDate)}" aria-label="Check back on" title="Check back on"></div></div>
+    <div class="e-actions"><button type="submit" class="e-save">Save</button><button type="button" data-act="e-cancel">Cancel</button><span>Enter to save · Esc to cancel</span><button type="button" class="e-del" data-act="e-delete">Delete</button></div>
+  </form>`;
+}
+
+function tagEditHTML() {
+  const d = S.tagDraft!;
+  return `<span class="chip tagedit" style="--t:${d.color}"><i></i><input data-tagname value="${esc(d.name)}" maxlength="40" aria-label="Tag name"><span class="swatches">${TAG_COLORS.map((c) => `<button type="button" class="sw${c === d.color ? " on" : ""}" style="--t:${c}" data-act="tag-color" data-color="${c}" aria-label="Colour ${c}"></button>`).join("")}</span><button type="button" class="tsave" data-act="tag-save">Save</button></span>`;
 }

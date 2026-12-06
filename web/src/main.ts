@@ -9,11 +9,28 @@ import { addStep, complete, goto, move, pause, reload, restore, start, toggleOpe
 import { dragging, endDrag, justDragged } from "./drag.js";
 import { S, card, setSel, vis, type OwnerFilter } from "./state.js";
 import { $, board, cardEl, fade, firstCol, fit, goCol, render, showCol, toast, updateDock } from "./ui.js";
+import {
+  cancelTagEdit,
+  saveTagEdit,
+  setTagColor,
+  startTagEdit,
+  closeComposer,
+  closeTagInput,
+  createFromComposer,
+  createTag,
+  onDraftAction,
+  onDraftInput,
+  onDraftKey,
+  openComposer,
+  openTagInput,
+  saveEdit,
+  startEdit,
+} from "./edit.js";
 import { connectLive } from "./live.js";
 import { initTheme } from "./theme.js";
 import { MO, WD, esc, pad2 } from "./view.js";
 
-const notYet = () => toast("Editing cards and tags isn't available yet.");
+
 
 /* ---------- clicks ---------- */
 document.addEventListener("click", (e) => {
@@ -25,7 +42,26 @@ document.addEventListener("click", (e) => {
   const a = target.closest<HTMLElement>("[data-act]");
   if (a) {
     const id = a.dataset.id ?? a.closest<HTMLElement>("[data-id]")?.dataset.id ?? "";
+    if (a.closest("form.edit") && onDraftAction(a.dataset.act!, a)) return;
     switch (a.dataset.act) {
+      case "edit":
+        startEdit(id, a.dataset.focus === "date" ? "date" : "title");
+        break;
+      case "new":
+        openComposer();
+        break;
+      case "add-tag":
+        openTagInput();
+        break;
+      case "tag-edit":
+        startTagEdit(a.dataset.tag!);
+        break;
+      case "tag-color":
+        setTagColor(a.dataset.color!);
+        break;
+      case "tag-save":
+        saveTagEdit();
+        break;
       case "done":
         complete(id, a);
         break;
@@ -81,13 +117,11 @@ document.addEventListener("click", (e) => {
       case "col-next":
         goCol(firstCol() + 1);
         break;
-      default:
-        notYet();
     }
     return;
   }
   const c = target.closest<HTMLElement>("#board .card");
-  if (c && !target.closest(".more,input")) toggleOpen(c.dataset.id!);
+  if (c && !target.closest(".more,input") && S.draft?.id !== c.dataset.id) toggleOpen(c.dataset.id!);
 });
 
 /* ---------- keyboard ---------- */
@@ -99,9 +133,31 @@ document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") input.closest<HTMLElement>(".card")?.focus();
     return;
   }
-  if (target.closest?.("input")) {
+  if (target.closest?.("form.edit") && onDraftKey(e, target)) return;
+  if (target.matches?.("[data-compose]")) {
+    const v = (target as HTMLInputElement).value.trim();
+    if (e.key === "Enter" && v) createFromComposer(v);
+    if (e.key === "Escape") closeComposer();
+    return;
+  }
+  if (target.matches?.("[data-tagname]")) {
+    if (e.key === "Enter") saveTagEdit();
+    if (e.key === "Escape") cancelTagEdit();
+    return;
+  }
+  if (target.matches?.("[data-newtag]")) {
+    const v = (target as HTMLInputElement).value.trim();
+    if (e.key === "Enter" && v) createTag(v);
+    if (e.key === "Escape") closeTagInput();
+    return;
+  }
+  if (target.closest?.("input,textarea,select")) {
     if (e.key === "Escape") target.blur();
     return;
+  }
+  if ((e.key === "n" || e.key === "N") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    return openComposer();
   }
   if (e.key === "Escape" && dragging()) return endDrag(false);
   if (e.key === "/") {
@@ -172,6 +228,9 @@ document.addEventListener("keydown", (e) => {
         }
       }
     }
+  } else if (k === "e" || k === "E") {
+    e.preventDefault();
+    startEdit(id);
   } else if (k === "x" || k === "X") {
     e.preventDefault();
     complete(id);
@@ -188,6 +247,24 @@ document.addEventListener("keydown", (e) => {
     refocus();
   }
 });
+/* ---------- typing in the edit form; closing empty inputs when they lose focus ---------- */
+board.addEventListener("input", (e) => {
+  const el = e.target as HTMLInputElement | HTMLTextAreaElement;
+  if (el.closest("form.edit")) onDraftInput(el);
+});
+board.addEventListener("submit", (e) => {
+  e.preventDefault();
+  saveEdit();
+});
+document.addEventListener("focusout", (e) => {
+  const el = e.target as HTMLInputElement;
+  // let a click inside finish first (it may re-render and refocus)
+  setTimeout(() => {
+    if (el.matches("[data-compose]") && !el.value.trim() && !board.querySelector("[data-compose]:focus")) closeComposer();
+    if (el.matches("[data-newtag]") && !el.value.trim() && !document.querySelector("[data-newtag]:focus")) closeTagInput();
+  }, 120);
+});
+
 $("q").addEventListener("input", (e) => {
   S.q = (e.target as HTMLInputElement).value.trim().toLowerCase();
   render();

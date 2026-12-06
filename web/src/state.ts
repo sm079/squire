@@ -4,6 +4,28 @@ import type { BoardData, Card, Tag } from "../../shared/types.js";
 
 export type OwnerFilter = "all" | "user" | "agent";
 
+/** The edit form's values, kept outside the DOM so the card can re-render while editing. */
+export interface Draft {
+  id: string;
+  title: string;
+  notes: string;
+  date: string;
+  tags: string[];
+  label: string;
+  deps: string[][];
+  /** Text typed in the "waits on" card search. */
+  q: string;
+  waitText: string;
+  waitDate: string;
+  /** Waiting-on entries marked resolved, applied on save. */
+  resolve: number[];
+  /** Steps as edited: existing ones keep their id; new ones have none. */
+  steps: { id: number | null; title: string; remove: boolean }[];
+  newStep: string;
+  /** When set, the card search adds an alternative to this dependency group. */
+  orGroup: number | null;
+}
+
 export const S = {
   tags: [] as Tag[],
   tagById: new Map<string, Tag>(),
@@ -17,6 +39,14 @@ export const S = {
   expanded: new Set<string>(),
   /** Cards the agent added or changed that the user hasn't looked at yet. */
   fresh: new Set<string>(),
+  /** The card being edited, if any. */
+  draft: null as Draft | null,
+  /** The new-card input at the top of To do is open. */
+  composing: false,
+  /** The new-tag input in the tag bar is open. */
+  addingTag: false,
+  /** The tag being renamed or recoloured. */
+  tagDraft: null as { id: string; name: string; color: string } | null,
 };
 
 const SEL_KEY = "tracker.tags";

@@ -80,6 +80,20 @@ export function createApp(store: Store) {
 
   app.get("/tags", (c) => c.json(store.tags()));
 
+  /** Rename or recolour a tag: { name?, color? }. */
+  app.patch("/tags/:id", async (c) => {
+    const tag = store.updateTag(c.req.param("id"), await bodyOf(c));
+    bus.emit("change", { kind: "reload", actor: c.req.header("x-actor") === "agent" ? "agent" : "user", client: c.req.header("x-client") } satisfies ChangeEvent);
+    return c.json(tag);
+  });
+
+  /** Create a tag: { name, color? }. */
+  app.post("/tags", async (c) => {
+    const tag = store.createTag(await bodyOf(c));
+    bus.emit("change", { kind: "reload", actor: c.req.header("x-actor") === "agent" ? "agent" : "user", client: c.req.header("x-client") } satisfies ChangeEvent);
+    return c.json(tag, 201);
+  });
+
   /**
    * List cards. Filters: tag (id), column (where it shows: doing, todo, waiting, backlog,
    * done), late=1 (date has passed), q (text search), done=1 to include finished cards.
@@ -134,6 +148,15 @@ export function createApp(store: Store) {
   app.post("/cards/:id/waiting-on", write((id, b, src) => store.addWaitingOn(id, b, src)));
   /** Resolve one entry (by id) or, with no id, all of them. */
   app.post("/cards/:id/waiting-on/resolve", write((id, b, src) => store.resolveWaitingOn(id, typeof b.id === "number" ? b.id : undefined, src)));
+  /** Hide a card (it can be restored). */
+  app.delete("/cards/:id", async (c) => {
+    const body = await bodyOf(c);
+    const src = sourceOf(c, body);
+    const card = store.deleteCard(c.req.param("id"), src);
+    bus.emit("change", { kind: "reload", actor: src.actor, client: c.req.header("x-client") } satisfies ChangeEvent);
+    return c.json({ deleted: card.id });
+  });
+  app.post("/cards/:id/restore", write((id, _b, src) => store.restoreCard(id, src)));
   app.post("/cards/:id/notes", write((id, b, src) => store.addNote(id, b.note, src)));
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));

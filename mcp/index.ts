@@ -93,7 +93,7 @@ const INSTRUCTIONS = `This is the user's personal task board. You keep it up to 
 - Titles are short and imperative ("Renew the passport"). Put the detail in notes and steps: why it exists, links, file paths, the exact thing to send or check.
 - When a card can't move because of something outside the board (a reply, a person, a portal opening), record it with set_waiting_on rather than leaving it in To do. If it's blocked by another card, use set_dependencies.
 - Columns are state and priority, never time. Dates are optional; set one only when there is a real due day.
-- Never delete cards. Completing them, or moving them to the backlog, is enough.
+- Prefer completing a card, or moving it to the backlog, over deleting it. Delete duplicates and cards created by mistake, or when the user asks. A deleted card can be restored.
 - You may complete cards when you have evidence they are done (for example, you sent the email). Say so in a note.
 - Board columns: doing (started), todo (committed, in priority order), backlog (not committed), done. Waiting is automatic. A card whose date has passed is late, shown on the card, not a column.`;
 
@@ -110,6 +110,34 @@ function build() {
         const tags = await call<Tag[]>("GET", "/tags");
         tagNames = new Map(tags.map((t) => [t.id, t.name]));
         return tags.length ? tags.map((t) => `- [${t.id}] ${t.name}`).join("\n") : "No tags yet.";
+      }),
+  );
+
+  server.registerTool(
+    "create_tag",
+    {
+      title: "Create a tag",
+      description: "Add a tag (a top-level area such as a project). Only when no existing tag fits: check list_tags first. The colour is picked automatically.",
+      inputSchema: z.object({ name: z.string().describe('Short name, e.g. "Website launch".') }),
+    },
+    ({ name }) =>
+      run(async () => {
+        const t = await call<Tag>("POST", "/tags", { name });
+        return `Created tag [${t.id}] ${t.name}`;
+      }),
+  );
+
+  server.registerTool(
+    "update_tag",
+    {
+      title: "Rename or recolour a tag",
+      description: "Change a tag's name or colour (#rrggbb). Only when the user asks.",
+      inputSchema: z.object({ id: z.string().describe("Tag id."), name: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() }),
+    },
+    ({ id, ...patch }) =>
+      run(async () => {
+        const t = await call<Tag>("PATCH", `/tags/${encodeURIComponent(id)}`, patch);
+        return `Tag [${t.id}] is now ${t.name} (${t.color})`;
       }),
   );
 
@@ -260,6 +288,40 @@ function build() {
     },
     ({ id, step, source, ...patch }) =>
       run(async () => detail(await call<Shown>("PATCH", `/cards/${encodeURIComponent(id)}/steps/${step}`, patch, source))),
+  );
+
+  server.registerTool(
+    "remove_step",
+    { title: "Remove a step", description: "Delete one of a card's steps (step id from get_card).", inputSchema: z.object({ id, step: z.number().int().describe("Step id from get_card."), source }) },
+    ({ id, step, source }) =>
+      run(async () => detail(await call<Shown>("DELETE", `/cards/${encodeURIComponent(id)}/steps/${step}`, {}, source))),
+  );
+
+  server.registerTool(
+    "delete_card",
+    {
+      title: "Delete a card",
+      description:
+        "Remove a card from the board: for duplicates, mistakes, or when the user asks. Prefer complete_card for finished work and move_card to the backlog for work not wanted now. The card is kept hidden with its history; restore_card brings it back.",
+      inputSchema: z.object({ id, source }),
+      annotations: { destructiveHint: true },
+    },
+    ({ id, source }) =>
+      run(async () => {
+        const c = await call<Shown>("GET", `/cards/${encodeURIComponent(id)}`);
+        await call("DELETE", `/cards/${encodeURIComponent(id)}`, {}, source);
+        return `Deleted: [${c.id}] ${c.title}. restore_card can bring it back.`;
+      }),
+  );
+
+  server.registerTool(
+    "restore_card",
+    { title: "Restore a deleted card", description: "Bring back a card that was deleted, by id.", inputSchema: z.object({ id, source }) },
+    ({ id, source }) =>
+      run(async () => {
+        await loadTags();
+        return `Restored:\n${line(await call<Shown>("POST", `/cards/${encodeURIComponent(id)}/restore`, {}, source))}`;
+      }),
   );
 
   server.registerTool(
