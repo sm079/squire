@@ -228,12 +228,12 @@ export async function addStep(id: string, title: string) {
 }
 
 /* ---------- moving ---------- */
-const LANE_NAME: Record<string, string> = { overdue: "Overdue", doing: "Doing", todo: "To do", waiting: "Waiting", backlog: "Backlog" };
+const LANE_NAME: Record<string, string> = { doing: "Doing", todo: "To do", waiting: "Waiting", backlog: "Backlog" };
 
 /**
  * Drop a card into a lane between two neighbours (ids of the visible cards above and below).
  * Within its own lane this only reorders. Elsewhere the lane must accept it (see
- * BoardRules.dropColumn): dropping a started card on Overdue or Waiting pauses it.
+ * BoardRules.dropColumn): dropping a started, blocked card on Waiting pauses it.
  */
 export function move(id: string, lane: Shown, prevId: string | null, nextId: string | null) {
   const c = card(id)!,

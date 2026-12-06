@@ -153,7 +153,7 @@ document.addEventListener("keydown", (e) => {
           break;
         }
       }
-      if (!to) return toast("Nowhere to move it that way. Overdue and Waiting fill themselves: change the date, or finish what it waits on.");
+      if (!to) return toast("Nowhere to move it that way. Waiting fills itself: finish or resolve what it waits on.");
       if (to === "done") return complete(id);
       const top = S.cards.find((x) => S.rules.shownIn(x) === to && vis(x) && x.id !== id);
       move(id, to as Shown, null, top?.id ?? null);
@@ -249,7 +249,7 @@ function dateline() {
   return `TRACKER · ${WD[d.getDay()].toUpperCase()} ${pad2(d.getDate())} ${MO[d.getMonth()].toUpperCase()} ${d.getFullYear()}`;
 }
 
-/** Re-render when the day changes, so countdowns and Overdue stay honest. */
+/** Re-render when the day changes, so countdowns and late labels stay honest. */
 function watchDay() {
   let day = dayKey();
   setInterval(() => {

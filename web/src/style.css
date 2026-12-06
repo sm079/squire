@@ -60,7 +60,6 @@ body.panning,body.panning *{cursor:grabbing!important}
 .ll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 2px 96px;overscroll-behavior-y:contain;cursor:auto;
   -webkit-mask-image:linear-gradient(transparent 0,#000 var(--fa,0px),#000 calc(100% - var(--fb,0px)),transparent);mask-image:linear-gradient(transparent 0,#000 var(--fa,0px),#000 calc(100% - var(--fb,0px)),transparent)}
 .empty{margin:0;padding:12px 14px;border-radius:12px;color:var(--dim);font-size:13.5px;background:rgba(255,255,255,.015)}
-.empty.overdue{background:rgba(91,214,160,.06);color:var(--green)}
 .ll:has(.ph) .empty{display:none}
 body.dragging .lane.no{opacity:.3}
 body.dragging .lane.over .lh h2{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
@@ -279,3 +278,4 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .origin{margin:10px 0 0;font:500 11px/1.5 var(--mono);color:var(--dim);letter-spacing:.02em}
 .loading,.failed{margin:40px auto;color:var(--dim);font:500 12px/1.5 var(--mono);letter-spacing:.08em;text-align:center}
 .failed{color:var(--red)}
+.panel.late .pr .chk{border-color:rgba(255,92,92,.65)}

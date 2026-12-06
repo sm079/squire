@@ -29,7 +29,10 @@ async function bodyOf(c: Context): Promise<Record<string, unknown>> {
 
 export function createApp(store: Store) {
   const app = new Hono().basePath("/api");
-  const withShown = (card: Card) => ({ ...card, shownIn: new BoardRules(store.cards(), store.today()).shownIn(card) });
+  const withShown = (card: Card) => {
+    const rules = new BoardRules(store.cards(), store.today());
+    return { ...card, shownIn: rules.shownIn(card), late: rules.isLate(card) };
+  };
   /** Run a write and answer with the changed card. */
   const write = (fn: (id: string, body: Record<string, unknown>, src: Source, c: Context) => Card) => async (c: Context) => {
     const body = await bodyOf(c);
@@ -45,20 +48,21 @@ export function createApp(store: Store) {
   app.get("/tags", (c) => c.json(store.tags()));
 
   /**
-   * List cards. Filters: tag (id), column (where it shows: overdue, doing, todo, waiting,
-   * backlog, done), q (text search), done=1 to include finished cards.
+   * List cards. Filters: tag (id), column (where it shows: doing, todo, waiting, backlog,
+   * done), late=1 (date has passed), q (text search), done=1 to include finished cards.
    */
   app.get("/cards", (c) => {
-    const { tag, column, q, done } = c.req.query();
+    const { tag, column, q, done, late } = c.req.query();
     const cards = store.cards();
     const rules = new BoardRules(cards, store.today());
     const text = q?.toLowerCase();
     const match = (card: Card) =>
       (!tag || card.tags.includes(tag)) &&
       (!column || rules.shownIn(card) === column) &&
+      (late !== "1" || rules.isLate(card)) &&
       (done === "1" || column === "done" || card.column !== "done") &&
       (!text || [card.title, card.notes, card.label ?? "", ...card.steps.map((s) => s.title)].join(" ").toLowerCase().includes(text));
-    return c.json(cards.filter(match).map((card) => ({ ...card, shownIn: rules.shownIn(card) })));
+    return c.json(cards.filter(match).map((card) => ({ ...card, shownIn: rules.shownIn(card), late: rules.isLate(card) })));
   });
 
   app.get("/cards/:id", (c) => {

@@ -32,7 +32,6 @@ export interface Lane {
   empty: string;
 }
 export const LANES: Lane[] = [
-  { id: "overdue", name: "Overdue", hint: "automatic · past its date", c: "var(--red)", auto: true, empty: "Nothing overdue. Clean slate." },
   { id: "doing", name: "Doing", hint: "started", c: "var(--yel)", empty: "Nothing started. Press S on a card, or drag it here." },
   { id: "todo", name: "To do", hint: "in priority order", c: "var(--ink)", empty: "Nothing queued. Drag cards in from the backlog." },
   { id: "waiting", name: "Waiting", hint: "automatic · blocked or waiting", c: "var(--blue)", auto: true, empty: "Nothing is blocked." },
@@ -149,13 +148,17 @@ function ovLane() {
   const sc = S.cards.filter((c) => inScope(c) && !isDone(c)),
     t = todayStats();
   const v: Record<string, number> = {
-    overdue: sc.filter((c) => R.shownIn(c) === "overdue").length,
+    late: sc.filter((c) => R.isLate(c)).length,
     doing: sc.filter((c) => R.shownIn(c) === "doing").length,
     waiting: sc.filter((c) => R.shownIn(c) === "waiting").length,
   };
-  const stat = (k: string, label: string, cls: string) =>
-    `<button class="stat ${cls}${prev.stats[k] != null && prev.stats[k] !== v[k] ? " bump" : ""}" data-act="col" data-col="${k}"><small>${label}</small><b>${pad2(v[k])}</b></button>`;
-  const stats = stat("overdue", "OVERDUE", "red") + stat("doing", "DOING", "yel") + stat("waiting", "WAITING", "");
+  const stat = (k: string, label: string, cls: string, act: string) =>
+    `<button class="stat ${cls}${prev.stats[k] != null && prev.stats[k] !== v[k] ? " bump" : ""}" ${act}><small>${label}</small><b>${pad2(v[k])}</b></button>`;
+  const firstLate = sc.find((c) => R.isLate(c));
+  const stats =
+    stat("late", "LATE", "red", firstLate ? `data-act="goto" data-to="${esc(firstLate.id)}"` : "") +
+    stat("doing", "DOING", "yel", 'data-act="col" data-col="doing"') +
+    stat("waiting", "WAITING", "", 'data-act="col" data-col="waiting"');
   prev.stats = v;
   const far = 1e9;
   const pins = sc.filter((c) => c.pinned).sort((a, b) => (a.date ? dayNum(a.date) : far) - (b.date ? dayNum(b.date) : far));
@@ -168,6 +171,10 @@ function ovLane() {
     .filter(([, n]) => n)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4);
+  // late cards, most overdue first: the reminder that used to be a column
+  const lates = sc.filter((c) => R.isLate(c)).sort((a, b) => dayNum(a.date!) - dayNum(b.date!));
+  const lrow = (c: Card) =>
+    `<div class="pr" data-id="${esc(c.id)}" data-act="goto" data-to="${esc(c.id)}"><button class="chk" data-act="done" aria-label="Complete: ${esc(c.title)}">${CHECK}</button><span class="t">${dots(c)}<span>${esc(c.title)}</span></span><b class="late">${cd(c)}</b><span></span></div>`;
   const prow = (c: Card) =>
     `<div class="pr${fx.pin === c.id ? " enter" : ""}" data-id="${esc(c.id)}" data-act="goto" data-to="${esc(c.id)}"><button class="chk" data-act="done" aria-label="Complete: ${esc(c.title)}">${CHECK}</button><span class="t">${dots(c)}<span>${esc(c.title)}</span></span><b class="${R.isLate(c) ? "late" : R.isNear(c) ? "near" : ""}">${cd(c)}</b><button class="unpin" data-act="pin" title="Unpin" aria-label="Unpin ${esc(c.title)}">${PIN}</button></div>`;
   const dlLabel = (c: Card) => {
@@ -176,9 +183,10 @@ function ovLane() {
   };
   return `<section class="lane lane-ov" data-lane="ov" aria-label="Overview"><header class="lh"><h2 style="--c:var(--ink)">Overview</h2><span>drop a card here to pin it</span></header>
   <div class="ll" data-lane="ov">
-    <section class="panel today${t.p >= 1 ? " full" : ""}"><svg class="ring" viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="${RR}"/><circle class="fg" id="ringfg" cx="31" cy="31" r="${RR}" style="stroke-dasharray:${CIRC};stroke-dashoffset:${CIRC * (1 - (prev.p ?? t.p))}"/></svg><div><b>${t.doneToday}/${t.goal}</b><span>${t.p >= 1 ? "Today's list is clear" : "cleared today"}</span><small>overdue + due today</small></div></section>
+    <section class="panel today${t.p >= 1 ? " full" : ""}"><svg class="ring" viewBox="0 0 62 62"><circle class="bg" cx="31" cy="31" r="${RR}"/><circle class="fg" id="ringfg" cx="31" cy="31" r="${RR}" style="stroke-dasharray:${CIRC};stroke-dashoffset:${CIRC * (1 - (prev.p ?? t.p))}"/></svg><div><b>${t.doneToday}/${t.goal}</b><span>${t.p >= 1 ? "Today's list is clear" : "cleared today"}</span><small>late + due today</small></div></section>
     ${histHTML()}
     <div class="stats">${stats}</div>
+    ${lates.length ? `<section class="panel late"><h3>LATE <b>${pad2(lates.length)}</b></h3>${lates.map(lrow).join("")}</section>` : ""}
     <section class="panel"><h3>PINNED <b>${pad2(pins.length)}</b></h3>${pins.length ? pins.map(prow).join("") : '<p class="pempty">Press P on a card, or drag it here, to keep it in view.</p>'}</section>
     ${dl.length ? `<section class="panel"><h3>DEADLINES</h3>${dl.map((c) => `<div class="dlr${diff(c.date!) <= 7 ? " hot" : ""}" data-act="goto" data-to="${esc(c.id)}"><b>${dlLabel(c)}</b><span>${dots(c)}${esc(c.title)}</span><em>${fmt(c.date)}</em></div>`).join("")}</section>` : ""}
     ${ub.length ? `<section class="panel"><h3>UNBLOCKS THE MOST</h3>${ub.map(([c, n]) => `<div class="ubr" data-act="goto" data-to="${esc(c.id)}"><b>${n}</b><span>${dots(c)}${esc(c.title)}</span></div>`).join("")}</section>` : ""}
@@ -227,8 +235,8 @@ export function tagsHTML() {
     S.tags
       .map((t) => {
         const on = S.sel.has(t.id),
-          lateN = open.filter((c) => c.tags.includes(t.id) && S.rules.shownIn(c) === "overdue").length;
-        return `<span class="chip tagc${on ? " on" : ""}" style="--t:${t.color}"><button class="tb" data-act="tag" data-tag="${esc(t.id)}" aria-pressed="${on}" title="Click to add or remove"><i></i>${esc(t.name)}<b>${openN(t.id)}</b>${lateN ? `<em title="${lateN} overdue"></em>` : ""}</button><button class="only" data-act="tag-only" data-tag="${esc(t.id)}">ONLY</button></span>`;
+          lateN = open.filter((c) => c.tags.includes(t.id) && S.rules.isLate(c)).length;
+        return `<span class="chip tagc${on ? " on" : ""}" style="--t:${t.color}"><button class="tb" data-act="tag" data-tag="${esc(t.id)}" aria-pressed="${on}" title="Click to add or remove"><i></i>${esc(t.name)}<b>${openN(t.id)}</b>${lateN ? `<em title="${lateN} late"></em>` : ""}</button><button class="only" data-act="tag-only" data-tag="${esc(t.id)}">ONLY</button></span>`;
       })
       .join("") +
     `<button class="chip add" data-act="stub">+ Tag</button>`
@@ -241,6 +249,6 @@ export function dockHTML() {
     id === "ov" ? "" : id === "done" ? S.cards.filter((c) => isDone(c) && vis(c)).length : S.cards.filter((c) => R.shownIn(c) === id && vis(c)).length;
   return `<button class="arr" data-act="col-prev" aria-label="Previous column">${ARL}</button><div class="dk-in"><span class="thumb" id="thumb"></span>${COLS.map((c) => {
     const n = cnt(c.id);
-    return `<button class="dk${c.id === "overdue" && n ? " red" : ""}" data-act="col" data-col="${c.id}"><span>${c.name}</span>${n !== "" ? `<b>${n}</b>` : ""}</button>`;
+    return `<button class="dk" data-act="col" data-col="${c.id}"><span>${c.name}</span>${n !== "" ? `<b>${n}</b>` : ""}</button>`;
   }).join("")}</div><button class="arr" data-act="col-next" aria-label="Next column">${ARR}</button>`;
 }

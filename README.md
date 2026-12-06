@@ -33,7 +33,7 @@ http://localhost:4310.
 |---|---|
 | `GET /api/board` | Tags and all cards, as the UI uses them |
 | `GET /api/tags` | Tags |
-| `GET /api/cards` | Open cards. Filters: `tag`, `column` (overdue, doing, todo, waiting, backlog, done), `q`, `done=1` |
+| `GET /api/cards` | Open cards. Filters: `tag`, `column` (doing, todo, waiting, backlog, done), `late=1`, `q`, `done=1` |
 | `GET /api/cards/:id` | One card with its history |
 | `POST /api/cards` | Create: `title`, plus optional `notes`, `date`, `column`, `tags`, `label`, `owner`, `steps`, `dependsOn`, `waitingOn` |
 | `PATCH /api/cards/:id` | Edit `title`, `short`, `notes`, `date`, `label`, `owner`, `tags`, `pinned` |

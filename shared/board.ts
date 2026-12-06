@@ -31,9 +31,10 @@ export const isValidDay = (s: unknown): s is string =>
  *
  *   done                               -> Done
  *   column is doing                    -> Doing   (the user chose to work on it)
- *   date has passed                    -> Overdue
  *   unmet dependency or open waitingOn -> Waiting
  *   otherwise                          -> its own column (To do or Backlog)
+ *
+ * Being late is a property of the card (red countdown), not a column.
  */
 export class BoardRules {
   readonly byId: Map<string, Card>;
@@ -78,11 +79,9 @@ export class BoardRules {
       ? "done"
       : c.column === "doing"
         ? "doing"
-        : this.isLate(c)
-          ? "overdue"
-          : this.isWaiting(c)
-            ? "waiting"
-            : c.column;
+        : this.isWaiting(c)
+          ? "waiting"
+          : c.column;
 
   /** Would the card show in `col` if its own column were `col`? */
   wouldShowIn = (c: Card, col: Column): boolean => this.shownIn({ ...c, column: col }) === col;
@@ -94,8 +93,8 @@ export class BoardRules {
   /** Which own column a drop on `lane` gives the card, or null if the lane won't take it. */
   dropColumn = (c: Card, lane: Shown): Column | null => {
     if (lane === "done") return "done";
-    if (lane === "overdue" || lane === "waiting") {
-      // automatic columns only take a card by giving it back its own column
+    if (lane === "waiting") {
+      // the automatic column only takes a card by giving it back its own column
       const back = this.pauseColumn(c);
       return this.shownIn({ ...c, column: back }) === lane ? back : null;
     }

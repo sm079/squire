@@ -1,11 +1,11 @@
 /** Data shapes shared by the server, the UI and (later) the MCP server. */
 
-/** The user's own placement of a card. Overdue and Waiting are derived, never stored. */
+/** The user's own placement of a card. Waiting is derived, never stored. */
 export type Column = "doing" | "todo" | "backlog" | "done";
 export const COLUMNS: readonly Column[] = ["doing", "todo", "backlog", "done"];
 
 /** Where a card shows on the board, after the automatic rules are applied. */
-export type Shown = "overdue" | "doing" | "todo" | "waiting" | "backlog" | "done";
+export type Shown = "doing" | "todo" | "waiting" | "backlog" | "done";
 
 export type Actor = "user" | "agent";
 

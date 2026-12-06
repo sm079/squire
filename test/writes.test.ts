@@ -61,7 +61,7 @@ describe("writes", () => {
   it("edits fields and refuses bad input", async () => {
     const { call } = setup();
     const e = await call("PATCH", "/cards/lamp", { date: "2026-12-08", tags: ["home", "learn"], pinned: true });
-    expect(e.body).toMatchObject({ date: "2026-12-08", tags: ["home", "learn"], pinned: true, shownIn: "overdue" });
+    expect(e.body).toMatchObject({ date: "2026-12-08", tags: ["home", "learn"], pinned: true, shownIn: "waiting", late: true });
     expect((await call("PATCH", "/cards/lamp", { date: "tomorrow" })).status).toBe(400);
     expect((await call("PATCH", "/cards/lamp", { colour: "red" })).body.error).toMatch(/Unknown field: colour/);
     expect((await call("PATCH", "/cards/lamp", { tags: ["nope"] })).status).toBe(400);
