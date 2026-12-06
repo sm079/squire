@@ -329,7 +329,9 @@ export class Store {
       this.reopen(id, source, column);
     } else if (column !== c.column) {
       tx(this.db, () => {
-        this.db.prepare("UPDATE cards SET col = ? WHERE id = ?").run(column, id);
+        // remember where a started card came from, so pausing can put it back there
+        if (column === "doing") this.db.prepare("UPDATE cards SET col = ?, prev_col = ? WHERE id = ?").run(column, c.column, id);
+        else this.db.prepare("UPDATE cards SET col = ? WHERE id = ?").run(column, id);
         this.touch(id);
         const kind = column === "doing" ? "started" : c.column === "doing" ? "paused" : "moved";
         this.log(id, source.actor, kind, { from: c.column, to: column }, source);

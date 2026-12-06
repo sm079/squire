@@ -4,12 +4,12 @@ import "@fontsource/jetbrains-mono/500.css";
 import "@fontsource/jetbrains-mono/700.css";
 import "./style.css";
 import { dayKey } from "../../shared/board.js";
-import type { Column } from "../../shared/types.js";
+import type { Shown } from "../../shared/types.js";
 import { addStep, complete, goto, move, pause, reload, restore, start, toggleOpen, togglePin, toggleStep } from "./actions.js";
 import { dragging, endDrag, justDragged } from "./drag.js";
 import { S, card, setSel, vis, type OwnerFilter } from "./state.js";
 import { $, board, cardEl, fade, firstCol, fit, goCol, render, showCol, toast, updateDock } from "./ui.js";
-import { AUTO, MO, WD, esc, pad2 } from "./view.js";
+import { MO, WD, esc, pad2 } from "./view.js";
 
 const notYet = () => toast("Editing cards and tags isn't available yet.");
 
@@ -138,7 +138,7 @@ document.addEventListener("keydown", (e) => {
       j = same.indexOf(c);
     if (!same[j + dir]) return;
     const [prev, next] = dir < 0 ? [same[j - 2], same[j - 1]] : [same[j + 1], same[j + 2]];
-    move(id, lane, prev?.id ?? null, next?.id ?? null);
+    move(id, lane as Shown, prev?.id ?? null, next?.id ?? null);
     refocus();
   } else if (k === "ArrowLeft" || k === "ArrowRight") {
     e.preventDefault();
@@ -148,15 +148,15 @@ document.addEventListener("keydown", (e) => {
       for (let j = li + dir; j >= 0 && j < lanes.length; j += dir) {
         const t = lanes[j].dataset.lane!;
         if (t === "ov") break;
-        if (t === "done" || (!AUTO.has(t) && S.rules.wouldShowIn(c, t as Column))) {
+        if (S.rules.accepts(c, t as Shown)) {
           to = t;
           break;
         }
       }
-      if (!to) return toast("Overdue and Waiting fill themselves: change the date, or finish what it waits on.");
+      if (!to) return toast("Nowhere to move it that way. Overdue and Waiting fill themselves: change the date, or finish what it waits on.");
       if (to === "done") return complete(id);
       const top = S.cards.find((x) => S.rules.shownIn(x) === to && vis(x) && x.id !== id);
-      move(id, to, null, top?.id ?? null);
+      move(id, to as Shown, null, top?.id ?? null);
       refocus();
     } else {
       for (let j = li + dir; j >= 0 && j < lanes.length; j += dir) {

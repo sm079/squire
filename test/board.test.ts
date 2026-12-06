@@ -51,6 +51,26 @@ describe("where a card shows", () => {
     expect(r.shownIn(r.byId.get("gone")!)).toBe("todo");
   });
 
+  it("accepts a drop only where the card would end up showing", () => {
+    const blocker = mk({ id: "blocker" });
+    const lateStarted = mk({ column: "doing", prevColumn: "backlog", date: "2026-12-08" });
+    const blockedStarted = mk({ column: "doing", prevColumn: "todo", dependsOn: [["blocker"]] });
+    const plain = mk({ column: "todo" });
+    const r = new BoardRules([blocker, lateStarted, blockedStarted, plain], T);
+    // a late card you started can go back to Overdue (pausing it to where it came from), not to To do
+    expect(r.dropColumn(lateStarted, "overdue")).toBe("backlog");
+    expect(r.accepts(lateStarted, "todo")).toBe(false);
+    expect(r.accepts(lateStarted, "waiting")).toBe(false);
+    expect(r.dropColumn(blockedStarted, "waiting")).toBe("todo");
+    expect(r.accepts(blockedStarted, "overdue")).toBe(false);
+    // nothing else can be put in an automatic column
+    expect(r.accepts(plain, "overdue")).toBe(false);
+    expect(r.accepts(plain, "waiting")).toBe(false);
+    expect(r.dropColumn(plain, "backlog")).toBe("backlog");
+    expect(r.dropColumn(plain, "done")).toBe("done");
+    expect(r.pauseColumn(mk({ column: "doing" }))).toBe("todo");
+  });
+
   it("says which columns would accept a card", () => {
     const blocked = mk({ dependsOn: [["nope-open"]] });
     const r = new BoardRules([mk({ id: "nope-open" }), blocked], T);

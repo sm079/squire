@@ -43,6 +43,7 @@ describe("writes", () => {
     expect(s.body.card.column).toBe("doing");
     const hist = (await call("GET", "/cards/pricing")).body.history.map((e: { kind: string }) => e.kind);
     expect(hist).toEqual(["created", "moved", "started"]);
+    expect(s.body.card.prevColumn).toBe("backlog");
     expect((await call("POST", "/cards/pricing/move", { column: "done" })).body.card.column).toBe("done");
   });
 

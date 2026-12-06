@@ -3,11 +3,11 @@
  * saves in the background; the server's copy is merged back in once nothing else is pending.
  */
 import { rankBetween } from "../../shared/board.js";
-import type { Card, Column } from "../../shared/types.js";
+import type { Card, Column, Shown } from "../../shared/types.js";
 import { api } from "./api.js";
 import { S, card, changed, history, inScope, isDone, load, merge, nm, setSel } from "./state.js";
 import { board, burst, cardEl, fade, reduced, render, showCol, toast } from "./ui.js";
-import { AUTO, cardHTML, esc, fx } from "./view.js";
+import { cardHTML, esc, fx } from "./view.js";
 
 const clone = (c: Card): Card => structuredClone(c);
 
@@ -173,6 +173,7 @@ export function restore(id: string) {
 function setColumn(id: string, column: Column, verb: string) {
   const c = card(id)!,
     before = clone(c);
+  if (column === "doing") c.prevColumn = c.column;
   c.column = column;
   changed();
   render(true);
@@ -180,7 +181,7 @@ function setColumn(id: string, column: Column, verb: string) {
   send(id, () => api.move(id, { column }));
 }
 export const start = (id: string) => setColumn(id, "doing", "Started");
-export const pause = (id: string) => setColumn(id, "todo", "Paused");
+export const pause = (id: string) => setColumn(id, S.rules.pauseColumn(card(id)!), "Paused");
 
 export function togglePin(id: string) {
   const c = card(id)!,
@@ -227,23 +228,30 @@ export async function addStep(id: string, title: string) {
 }
 
 /* ---------- moving ---------- */
+const LANE_NAME: Record<string, string> = { overdue: "Overdue", doing: "Doing", todo: "To do", waiting: "Waiting", backlog: "Backlog" };
+
 /**
  * Drop a card into a lane between two neighbours (ids of the visible cards above and below).
- * Automatic lanes only accept reordering; their cards keep their own column.
+ * Within its own lane this only reorders. Elsewhere the lane must accept it (see
+ * BoardRules.dropColumn): dropping a started card on Overdue or Waiting pauses it.
  */
-export function move(id: string, lane: string, prevId: string | null, nextId: string | null) {
+export function move(id: string, lane: Shown, prevId: string | null, nextId: string | null) {
   const c = card(id)!,
-    before = clone(c);
+    before = clone(c),
+    from = S.rules.shownIn(c);
+  const target = lane === from ? null : S.rules.dropColumn(c, lane);
+  if (lane !== from && !target) return;
   const prevRank = prevId ? card(prevId)!.rank : null,
     nextRank = nextId ? card(nextId)!.rank : null;
   c.rank = rankBetween(prevRank, nextRank, c.rank);
   const body: { column?: Column; rank: number } = { rank: c.rank };
   let msg = "<b>Priority changed.</b>";
-  if (!AUTO.has(lane) && lane !== c.column && lane !== "done") {
-    c.column = lane as Column;
-    body.column = c.column;
-    const name = { doing: "Doing", todo: "To do", backlog: "Backlog" }[lane] ?? lane;
-    msg = `<b>Moved to ${name}.</b>`;
+  if (target && target !== c.column) {
+    const verb = target === "doing" ? "Started" : c.column === "doing" ? "Paused" : "Moved";
+    if (target === "doing") c.prevColumn = c.column;
+    c.column = target;
+    body.column = target;
+    msg = verb === "Moved" ? `<b>Moved to ${LANE_NAME[lane]}.</b>` : `<b>${verb}.</b>${verb === "Paused" ? ` Back in ${LANE_NAME[lane]}.` : ""}`;
   }
   changed();
   if (body.column === "doing") msg += waitLine(c);

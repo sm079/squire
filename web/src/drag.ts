@@ -2,11 +2,10 @@
  * Dragging cards (mouse: anywhere on the card; touch: by the grip) and panning the board by
  * dragging its background. Columns that won't accept the card dim while dragging.
  */
-import type { Column } from "../../shared/types.js";
+import type { Shown } from "../../shared/types.js";
 import { finish, move, togglePin } from "./actions.js";
 import { S, card } from "./state.js";
 import { board, burst, firstCol, flip, goCol, maxFirst, snap, step, toast } from "./ui.js";
-import { AUTO } from "./view.js";
 
 interface Drag {
   id: string;
@@ -83,7 +82,7 @@ function startDrag(d: Drag) {
   const c = card(d.id)!;
   board.querySelectorAll<HTMLElement>(".lane").forEach((l) => {
     const id = l.dataset.lane!;
-    const ok = id === "ov" || id === "done" || id === d.from || (!AUTO.has(id) && S.rules.wouldShowIn(c, id as Column));
+    const ok = id === "ov" || id === d.from || S.rules.accepts(c, id as Shown);
     l.classList.toggle("no", !ok);
   });
   d.on = true;
@@ -202,8 +201,7 @@ export function endDrag(ok: boolean) {
     prev = sib(d.ph!, -1),
     next = sib(d.ph!, 1);
   if (!lane || (lane === d.from && prev === d.prev0 && next === d.next0)) return put();
-  if (lane !== d.from && AUTO.has(lane)) return put();
-  move(d.id, lane, prev, next);
+  move(d.id, lane as Shown, prev, next);
 }
 
 function endPan() {

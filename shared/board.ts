@@ -84,8 +84,26 @@ export class BoardRules {
             ? "waiting"
             : c.column;
 
-  /** Would the card show in `col` if its own column were `col`? Used to decide valid drops. */
+  /** Would the card show in `col` if its own column were `col`? */
   wouldShowIn = (c: Card, col: Column): boolean => this.shownIn({ ...c, column: col }) === col;
+
+  /** The column a card goes back to when paused: where it was before it was started. */
+  pauseColumn = (c: Card): Column =>
+    c.column !== "doing" ? c.column : c.prevColumn === "backlog" ? "backlog" : "todo";
+
+  /** Which own column a drop on `lane` gives the card, or null if the lane won't take it. */
+  dropColumn = (c: Card, lane: Shown): Column | null => {
+    if (lane === "done") return "done";
+    if (lane === "overdue" || lane === "waiting") {
+      // automatic columns only take a card by giving it back its own column
+      const back = this.pauseColumn(c);
+      return this.shownIn({ ...c, column: back }) === lane ? back : null;
+    }
+    return this.wouldShowIn(c, lane) ? lane : null;
+  };
+
+  /** One rule for every drop: a column accepts a card if the card would end up showing there. */
+  accepts = (c: Card, lane: Shown): boolean => this.dropColumn(c, lane) !== null;
 }
 
 /** Cards in priority order (rank, then creation as a tiebreak). */
