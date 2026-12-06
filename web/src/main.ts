@@ -9,6 +9,7 @@ import { addStep, complete, goto, move, pause, reload, restore, start, toggleOpe
 import { dragging, endDrag, justDragged } from "./drag.js";
 import { S, card, setSel, vis, type OwnerFilter } from "./state.js";
 import { $, board, cardEl, fade, firstCol, fit, goCol, render, showCol, toast, updateDock } from "./ui.js";
+import { connectLive } from "./live.js";
 import { MO, WD, esc, pad2 } from "./view.js";
 
 const notYet = () => toast("Editing cards and tags isn't available yet.");
@@ -272,5 +273,6 @@ async function boot() {
   render();
   fit();
   watchDay();
+  connectLive();
 }
 boot();

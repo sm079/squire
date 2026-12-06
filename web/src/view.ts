@@ -43,7 +43,7 @@ export const COLS = [{ id: "ov", name: "Overview" }, ...LANES.map((l) => ({ id: 
 /** One-shot animation markers, cleared after each render. */
 export const fx = {
   ready: new Set<string>(),
-  entered: null as string | null,
+  entered: new Set<string>(),
   done: null as string | null,
   pin: null as string | null,
   sub: null as { id: string; i: number } | null,
@@ -90,7 +90,7 @@ export function cardHTML(c: Card) {
     unb = R.dependents(c.id).length,
     nxt = sub.find((s) => !s.done),
     open = S.expanded.has(c.id);
-  const cls = ["card", lt && "late", open && "open", fx.ready.has(c.id) && "unlocked", fx.entered === c.id && "enter"]
+  const cls = ["card", lt && "late", open && "open", fx.ready.has(c.id) && "unlocked", fx.entered.has(c.id) && "enter", S.fresh.has(c.id) && "fresh"]
     .filter(Boolean)
     .join(" ");
   const checkBacks = c.waitingOn.filter((x) => x.checkBack);

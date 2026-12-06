@@ -279,3 +279,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .loading,.failed{margin:40px auto;color:var(--dim);font:500 12px/1.5 var(--mono);letter-spacing:.08em;text-align:center}
 .failed{color:var(--red)}
 .panel.late .pr .chk{border-color:rgba(255,92,92,.65)}
+/* a card the agent added or changed, until the user has seen it */
+.card::after{content:"";position:absolute;left:5px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent);opacity:0;transition:opacity .6s}
+.card.fresh::after{opacity:1}
