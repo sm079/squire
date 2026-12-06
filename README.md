@@ -3,6 +3,8 @@
 A personal task board that an AI agent keeps up to date. The agent adds and updates cards
 as you work; you open the board to see what matters and tick things off.
 
+![The board in dark and light themes, with a card being completed](docs/screenshot.png)
+
 Status: milestones 1–4 of the [spec](docs/spec.md#9-milestones) are built: the board,
 interactions, editing (including deleting with undo), MCP for agents, and live updates.
 
