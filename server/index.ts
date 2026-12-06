@@ -5,14 +5,11 @@ import { Hono } from "hono";
 import { createApp } from "./app.js";
 import { DB_FILE, PORT } from "./config.js";
 import { openDb } from "./db.js";
-import { seed } from "./seed.js";
 import { Store } from "./store.js";
 
 const store = new Store(openDb(DB_FILE));
-if (store.isEmpty()) {
-  seed(store, store.today());
-  console.log("Empty database: added sample data.");
-}
+// a new board starts empty; `npm run seed` adds sample data for a look around
+if (store.isEmpty()) console.log("The board is empty. Add cards in the UI or through an agent, or run `npm run seed` for sample data.");
 
 const app = new Hono();
 app.route("/", createApp(store));
