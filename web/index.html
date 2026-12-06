@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
+<script>
+  // set the theme before first paint: the saved choice, else the system setting
+  document.documentElement.dataset.theme = localStorage.getItem("tracker.theme") ||
+    (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+</script>
 <title>Tracker</title>
 </head>
 <body>
@@ -13,6 +18,7 @@
     <div class="tools">
       <label class="search"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="q" placeholder="Search cards"><kbd>/</kbd></label>
       <div class="seg" role="group" aria-label="Whose cards"><button data-act="owner" data-f="all" class="on">All</button><button data-act="owner" data-f="user">Mine</button><button data-act="owner" data-f="agent">Agent's</button></div>
+      <button class="theme" id="theme" aria-label="Switch theme"></button>
       <button class="new" data-act="stub">+ New card</button>
     </div>
   </header>

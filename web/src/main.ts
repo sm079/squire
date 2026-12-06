@@ -9,6 +9,7 @@ import { addStep, complete, goto, move, pause, reload, restore, start, toggleOpe
 import { dragging, endDrag, justDragged } from "./drag.js";
 import { S, card, setSel, vis, type OwnerFilter } from "./state.js";
 import { $, board, cardEl, fade, firstCol, fit, goCol, render, showCol, toast, updateDock } from "./ui.js";
+import { initTheme } from "./theme.js";
 import { MO, WD, esc, pad2 } from "./view.js";
 
 const notYet = () => toast("Editing cards and tags isn't available yet.");
@@ -262,6 +263,7 @@ function watchDay() {
 }
 
 async function boot() {
+  initTheme();
   $("dateline").textContent = dateline();
   try {
     await reload(false);
