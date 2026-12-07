@@ -42,7 +42,7 @@ Squire is built around that split:
 Requires Node.js 22.13 or newer.
 
 ```sh
-git clone <repository-url> squire
+git clone https://github.com/sm079/squire.git
 cd squire
 npm install
 npm run build
